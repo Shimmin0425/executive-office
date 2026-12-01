@@ -19,3 +19,5 @@ th .excel-filter.filtered{background:#e1dcff;color:#5043ae;border-color:#a79ae8;
 #excelFilterPopup .ef-list{max-height:240px;overflow:auto;border-top:1px solid #eeebf8;border-bottom:1px solid #eeebf8;padding:4px 0}
 #excelFilterPopup .ef-buttons{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}
 #excelFilterPopup .ef-buttons button{font-size:11px;padding:6px 8px}
+
+.row-select{width:36px!important;min-width:36px!important;max-width:36px!important;text-align:center;padding:4px!important}.row-select input{width:16px;height:16px;accent-color:#8576d7;cursor:pointer}.row-selected td{background:#ede9ff!important}.bulk-delete{color:#a52b49;border-color:#e9b7c3}.bulk-delete:disabled{opacity:.45;cursor:not-allowed}#selectionCount{font-size:12px;color:#6963a4;margin-left:6px}
