@@ -1,3 +1,48 @@
+
+let productionDay='';
+const operations=['cut','sew','pack'];
+function outputLabels(){return [T('Cắt','裁剪','Cut'),T('May','车缝','Sewn'),T('Đóng thùng','装箱','Packed')]}
+function sizeTotals(records,day=''){
+ const groups=new Map(),total=[0,0,0];
+ for(const record of records)for(const entry of record.dailyOutput||[]){
+  if(day&&day!==entry.date)continue;
+  const values=groups.get(entry.size)||[0,0,0];
+  operations.forEach((op,i)=>{const qty=Number(entry[op])||0;values[i]+=qty;total[i]+=qty});
+  groups.set(entry.size,values);
+ }
+ return {groups,total};
+}
+function outputTable(records,day){
+ const {groups,total}=sizeTotals(records,day);
+ const cells=values=>values.map(n=>'<td>'+n.toLocaleString()+'</td>').join('');
+ return `<table class="mini"><thead><tr><th>Size</th>${outputLabels().map(v=>'<th>'+v+'</th>').join('')}</tr></thead><tbody>${[...groups].map(([size,values])=>'<tr><td>'+esc(size)+'</td>'+cells(values)+'</tr>').join('')}</tbody><tfoot><tr><th>${T('Tổng (chiếc)','合计（件）','Total (pcs)')}</th>${cells(total)}</tr></tfoot></table>`;
+}
+function outputSummary(records){
+ return `<section class="panel"><h3>${T('Tổng hợp sản lượng theo size','按尺码汇总产量','Output by size')}</h3><label>${T('Ngày sản xuất','生产日期','Production date')} <input type="date" value="${esc(productionDay)}" onchange="productionDay=this.value;render()"></label> <button onclick="productionDay='';render()">${T('Tất cả các ngày','所有日期','All dates')}</button>${outputTable(records,productionDay)}</section>`;
+}
+function outputJournal(id){
+ const row=data.outsourcing.find(r=>r.id===id);if(!row)return;
+ const m=document.getElementById('modal'),entryList=row.dailyOutput||[];
+ const title=T('Sản lượng ngày theo size','每日尺码产量','Daily output by size');
+ m.innerHTML=`<header><h2>${title} · ${esc(row.style||row.mps||row.po||'')}</h2><button onclick="modal.close()">×</button></header><form><div class="fields"><label>${T('Ngày sản xuất','生产日期','Production date')}<input required type="date" name="date" value="${esc(productionDay||today())}"></label><label>Size<input required name="size" list="knownSizes" maxlength="50" placeholder="XS, S, M…"><datalist id="knownSizes">${[...new Set(entryList.map(e=>e.size))].map(v=>'<option value="'+esc(v)+'"></option>').join('')}</datalist></label>${outputLabels().map((v,i)=>'<label>'+v+' ('+T('chiếc','件','pcs')+')<input name="'+operations[i]+'" required type="number" min="0" max="999999999" step="1" value="0"></label>').join('')}</div><button class="primary">${T('Lưu sản lượng ngày','保存当日产量','Save daily output')}</button></form><div style="overflow:auto"><table class="mini"><thead><tr><th>${T('Ngày','日期','Date')}</th><th>Size</th>${outputLabels().map(v=>'<th>'+v+'</th>').join('')}<th></th></tr></thead><tbody>${entryList.map((e,i)=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.size)+'</td>'+operations.map(k=>'<td>'+esc(e[k])+'</td>').join('')+'<td><button type="button" data-entry="'+i+'">'+T('Sửa','编辑','Edit')+'</button></td></tr>').join('')}</tbody></table></div>`;
+ const form=m.querySelector('form'),fields=form.elements;
+ const sizeKey=v=>v.trim().toUpperCase();
+ function match(){return entryList.find(e=>e.date===fields.date.value&&sizeKey(e.size)===sizeKey(fields.size.value))}
+ function fill(){const entry=match();for(const op of operations)fields[op].value=entry?.[op]||0}
+ fields.date.onchange=fill;fields.size.oninput=fill;
+ for(const button of m.querySelectorAll('[data-entry]'))button.onclick=()=>{const e=entryList[Number(button.dataset.entry)];fields.date.value=e.date;fields.size.value=e.size;fill()};
+ form.onsubmit=event=>{
+  event.preventDefault();const size=sizeKey(fields.size.value);if(!size){fields.size.focus();return}
+  const item={date:fields.date.value,size,...Object.fromEntries(operations.map(k=>[k,Number(fields[k].value)]))};
+  const existing=match(),entries=existing?entryList.map(e=>e===existing?item:e):[...entryList,item];
+  const revised={...row,dailyOutput:entries.sort((a,b)=>b.date.localeCompare(a.date)||a.size.localeCompare(b.size))};
+  const next={...data,outsourcing:data.outsourcing.map(r=>r.id===id?revised:r)};
+  try{localStorage.setItem('eo-v1',JSON.stringify(next))}catch(error){alert(error.message);return}
+  data=next;render();outputJournal(id);
+ };
+ if(!m.open)m.showModal();
+}
+
 let planView='table';
 function summaryFilters(){
  const keys={issues:['factory','dept','status','deadline'],tasks:['factory','dept','priority','status'],system:['name','status'],projects:['factory','dept','supplier','status'],orders:['factory','buyer','style','mps','label','fob'],sop:['factory','dept','version','result'],outsourcing:['factory','supplier','style','mps','status','fob']}[page];
@@ -14,9 +59,9 @@ function planTabs(){
 function kanban(records){
  const stages=[['prep',T('Chuẩn bị','产前准备','Preparation')],['cut',T('Cắt','裁剪','Cutting')],['sew',T('May','车缝','Sewing')],['pack',T('Đóng thùng','装箱','Packing')],['ship',T('Xuất hàng','出货','Shipment')],['done',T('Hoàn thành','已完成','Completed')]];
  const stage=r=>r.shipActual||r.status==='done'?'done':stages.find(([key])=>!r[key+'Actual'])[0];
- return '<div class="eo-board">'+stages.map(([key,label])=>{
+ return outputSummary(records)+'<div class="eo-board">'+stages.map(([key,label])=>{
   const list=records.filter(r=>stage(r)===key);
-  return `<section><h3>${label} <small>${list.length}</small></h3>${list.map(r=>`<button data-id="${esc(r.id)}" onclick="edit(this.dataset.id)"><strong>${esc(r.style||r.mps||r.po||'—')}</strong><span>${esc([r.factory,r.supplier,r.mps,r.po].filter(Boolean).join(' · '))}</span><span>${esc(tr(statuses[r.status]||statuses.todo))}</span><span>${T('Kế hoạch','计划','Planned')} · ${esc(r[key+'Plan']||'—')}　FOB · ${esc(r.fob||'—')}</span></button>`).join('')}</section>`;
+  return `<section><h3>${label} <small>${list.length}</small></h3>${list.map(r=>`<button data-id="${esc(r.id)}" onclick="edit(this.dataset.id)"><strong>${esc(r.style||r.mps||r.po||'—')}</strong><span>${esc([r.factory,r.supplier,r.mps,r.po].filter(Boolean).join(' · '))}</span><span>${esc(tr(statuses[r.status]||statuses.todo))}</span><span>${T('Kế hoạch','计划','Planned')} · ${esc(r[key+'Plan']||'—')}　FOB · ${esc(r.fob||'—')}</span><span>${outputLabels().map((v,i)=>v+' '+sizeTotals([r],productionDay).total[i].toLocaleString()).join(' · ')}</span></button><button data-id="${esc(r.id)}" onclick="outputJournal(this.dataset.id)">${T('Sản lượng ngày / Size','每日尺码产量','Daily output / Size')}</button>`).join('')}</section>`;
  }).join('')+'</div>';
 }
 function filteredOrders(){return rows('orders').filter(r=>schemas.orders.every(f=>matchesExcelFilter(r,f)))}
