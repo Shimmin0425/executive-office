@@ -146,25 +146,58 @@ function outputGroups(row){
  }
  return groups;
 }
+
+let outputMode='day';
+const garmentSizes=['XXS','XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
 function productionGantt(records){
- const month=gantMonth||today().slice(0,7),[year,num]=month.split('-').map(Number);
- const days=Array.from({length:new Date(Date.UTC(year,num,0)).getUTCDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
- const totals=operations.map(()=>days.map(()=>0)),grand=[0,0,0],labels=outputLabels();
- const body=records.map(row=>{
-  const title=[row.factory,row.style,row.supplier,row.mps,row.po,row.color,row.size].filter(Boolean).map(esc).join(' · ');
-  return '<tr><th colspan="'+(3+days.length)+'"><label><input type="checkbox" class="select-record" data-id="'+esc(row.id)+'" onchange="selectOneRow(this)"> '+T('Chọn kế hoạch','选择计划','Select plan')+' · '+title+'</label></th></tr>'+[...outputGroups(row)].map(([key,group])=>operations.map((op,i)=>{
-   grand[i]+=group.total[i];
-   const variant=JSON.parse(key).map(x=>esc(x||'—')).join(' / ');
-   const cells=days.map((date,j)=>{
-    const value=group.days.get(date)?.[op]??'';totals[i][j]+=Number(value)||0;
-    return `<td style="padding:0"><input class="daily-cell" inputmode="numeric" autocomplete="off" aria-label="${variant} · ${labels[i]} · ${date}" data-id="${esc(row.id)}" data-key="${esc(key)}" data-op="${op}" data-date="${date}" value="${esc(value)}" style="width:58px;text-align:right;border:1px solid #e1e6f3;padding:7px"></td>`;
-   }).join('');
-   return '<tr class="daily-line"><th class="running">'+group.total[i]+'</th><th>'+variant+'</th><th>'+labels[i]+'</th>'+cells+'</tr>';
-  }).join('')).join('');
- }).join('');
- const totalLabel=T('Lũy kế (chiếc)','累计（件）','Cumulative (pcs)');
- return `<section class="panel" id="production-grid"><style>#production-grid .running{position:sticky;left:0;background:#e8edf9;z-index:2}#production-grid input:focus{outline:2px solid #737dc8}</style><h3>${T('Gantt sản lượng gia công','外发日产量甘特图','Subcontract output Gantt')}</h3><label><input type="checkbox" id="ganttSelectAll" onchange="selectVisibleRows(this.checked)"> ${T('Chọn tất cả kế hoạch đang lọc','全选筛选后的计划','Select all filtered plans')}</label>　<label>${T('Tháng sản xuất','生产月份','Production month')} <input type="month" value="${month}" onchange="gantMonth=this.value;render()"></label><div style="overflow:auto"><table class="mini" style="width:max-content" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="running">${totalLabel}</th><th>MPS / PO / ${T('Màu','颜色','Color')} / Size</th><th>${T('Công đoạn','工序','Operation')}</th>${days.map(d=>'<th>'+d.slice(-2)+'</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot>${totals.map((a,i)=>'<tr><th class="running">'+grand[i]+'</th><th>'+T('Tổng','合计','Total')+'</th><th>'+labels[i]+'</th>'+a.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</tfoot></table></div></section>`+outputSummary(records);
+ const date=productionDay||today(),month=gantMonth||date.slice(0,7),daily=outputMode==='day';
+ const count=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
+ const days=Array.from({length:count},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
+ const labels=outputLabels(),dayTotals=days.map(()=>[0,0,0]),grand=[0,0,0];
+ const sizes=[...garmentSizes];
+ const plans=records.map(row=>{
+  const variants=new Map();
+  for(const [key,group] of outputGroups(row)){
+   const [mps,po,color,size]=JSON.parse(key),id=JSON.stringify([mps,po,color]);
+   if(!variants.has(id))variants.set(id,{mps,po,color,entries:new Map()});
+   if(size||group.days.size){
+    const displayed=size||T('Chưa rõ size','未指定尺码','Unspecified');
+    if(!sizes.includes(displayed))sizes.push(displayed);
+    variants.get(id).entries.set(displayed,{key,group});
+   }
+  }
+  return {row,variants};
+ });
+ const heading=daily?T('Nhập sản lượng theo ngày','录入日产量','Daily production entry'):T('Gantt sản lượng theo tháng','月产量甘特图','Monthly production Gantt');
+ let body='';
+ for(const {row,variants} of plans){
+  let first=true;
+  for(const variant of variants.values()){
+   const title=[variant.mps,row.style,variant.color].map(v=>esc(v||'—')).join(' / ');
+   body+=`<tr><th colspan="${2+(daily?sizes.length:days.length)}" style="text-align:left">${first?`<input type="checkbox" class="select-record" data-id="${esc(row.id)}" onchange="selectOneRow(this)">`:''} ${title} <small> · PO ${esc(variant.po||'—')} · ${esc(row.factory||'')}</small></th></tr>`;first=false;
+   operations.forEach((op,i)=>{
+    let total=0;
+    const cells=daily?sizes.map(size=>{
+     const item=variant.entries.get(size),key=item?.key||JSON.stringify([variant.mps,variant.po,variant.color,size]);
+     const v=item?.group.days.get(date)?.[op]??'';total+=Number(v)||0;
+     return `<td><input class="daily-cell" aria-label="${title} ${labels[i]} ${esc(size)}" inputmode="numeric" value="${esc(v)}" data-id="${esc(row.id)}" data-key="${esc(key)}" data-op="${op}" data-date="${date}"></td>`;
+    }).join(''):days.map((d,j)=>{
+     let n=0,reported=false;
+     for(const {group} of variant.entries.values()){const entry=group.days.get(d);if(entry&&Object.hasOwn(entry,op)){reported=true;n+=Number(entry[op])||0}}
+     total+=n;dayTotals[j][i]+=n;
+     return `<td>${reported?`<button class="day-mark" onclick="openOutputDay('${d}')">${n}</button>`:''}</td>`;
+    }).join('');
+    grand[i]+=total;
+    body+=`<tr class="daily-line op-${op}"><th class="running" data-rollup>${total}</th><th>${labels[i]}</th>${cells}</tr>`;
+   });
+  }
+ }
+ const totalTitle=daily?T('Tổng ngày','日合计','Day total'):T('Tổng tháng','月合计','Month total');
+ const grid=`<div class="output-scroll"><table class="mini" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="running">${totalTitle}</th><th>${T('Công đoạn','工序','Operation')}</th>${(daily?sizes:days.map(d=>d.slice(-2))).map(d=>'<th>'+esc(d)+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+ const dailySummary=daily?'':`<div class="output-scroll"><table class="mini"><thead><tr><th>${T('Ngày','日期','Date')}</th>${labels.map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${days.map((d,i)=>'<tr><td>'+d.slice(-2)+'/'+month.slice(-2)+'</td>'+dayTotals[i].map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+ return `<section id="production-grid" class="panel"><style>#production-grid .output-scroll{overflow:auto;max-height:65vh}#production-grid th,#production-grid td{white-space:nowrap;padding:5px}#production-grid .running{position:sticky;left:0;z-index:1;background:#edf2fc}#production-grid .op-cut{--op:#c6e3ff}#production-grid .op-sew{--op:#e2d2fc}#production-grid .op-pack{--op:#c7eddf}#production-grid .daily-line th,#production-grid .day-mark{background:var(--op)}#production-grid .daily-cell{width:55px;padding:5px;text-align:right;border:1px solid #d1daeb}#production-grid .output-month{display:grid;grid-template-columns:minmax(220px,28%) minmax(0,1fr);gap:12px}@media(max-width:800px){#production-grid .output-month{grid-template-columns:1fr}}</style><h3>${heading}</h3><div class="eo-views"><button aria-pressed="${daily}" onclick="outputMode='day';render()">${T('Theo ngày','按日','By day')}</button><button aria-pressed="${!daily}" onclick="outputMode='month';render()">${T('Theo tháng','按月','By month')}</button>${daily?`<input type="date" value="${date}" onchange="productionDay=this.value;gantMonth=this.value.slice(0,7);render()">`:`<input type="month" value="${month}" onchange="gantMonth=this.value;render()">`}</div><div class="summary-grid">${labels.map((l,i)=>`<div class="summary-kpi op-${operations[i]}" style="background:var(--op)"><div><small>${l}</small><b data-rollup>${grand[i]}</b></div></div>`).join('')}</div><label><input type="checkbox" id="ganttSelectAll" onchange="selectVisibleRows(this.checked)">${T('Chọn tất cả kế hoạch đang lọc','全选筛选后的计划','Select filtered plans')}</label><div class="${daily?'':'output-month'}">${dailySummary}${grid}</div></section>`;
 }
+function openOutputDay(day){productionDay=day;outputMode='day';render()}
 function applyGrid(edits){
  const changed=new Map();
  for(const [input,raw] of edits){
@@ -185,10 +218,7 @@ function gridChange(event){
  try{applyGrid([[input,input.value]]);input.defaultValue=input.value;
  const records=rows(page).filter(r=>schemas[page].every(f=>matchesExcelFilter(r,f)));
  const template=document.createElement('div');template.innerHTML=productionGantt(records);
- const table=input.closest('table'),fresh=template.querySelector('table');
- if(table.tBodies[0].rows.length!==fresh.tBodies[0].rows.length){render();return}
- table.querySelectorAll('tbody .running').forEach((cell,i)=>cell.textContent=fresh.querySelectorAll('tbody .running')[i].textContent);
- table.tFoot.innerHTML=fresh.tFoot.innerHTML;const host=document.getElementById('production-grid');host.nextElementSibling.replaceWith(template.lastElementChild);
+ const old=document.querySelectorAll('#production-grid [data-rollup]'),fresh=template.querySelectorAll('[data-rollup]');if(old.length!==fresh.length){render();return}old.forEach((el,i)=>el.textContent=fresh[i].textContent);
  }catch(error){input.value=input.defaultValue;alert(error.message)}
 }
 function gridKey(event){
@@ -396,3 +426,5 @@ function editSelection(){
  };
 }
 
+
+if(['#san-luong','#san-luong-thang'].includes(location.hash)){planView='gantt';outputMode=location.hash.endsWith('-thang')?'month':'day';go('outsourcing')}
