@@ -64,8 +64,8 @@ function productionGantt(records){
  const days=Array.from({length:new Date(Date.UTC(year,num,0)).getUTCDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
  const totals=operations.map(()=>days.map(()=>0)),grand=[0,0,0],labels=outputLabels();
  const body=records.map(row=>{
-  const title=[row.factory,row.style,row.supplier].filter(Boolean).map(esc).join(' · ');
-  return '<tr><th colspan="'+(3+days.length)+'">'+title+'</th></tr>'+[...outputGroups(row)].map(([key,group])=>operations.map((op,i)=>{
+  const title=[row.factory,row.style,row.supplier,row.mps,row.po,row.color,row.size].filter(Boolean).map(esc).join(' · ');
+  return '<tr><th colspan="'+(3+days.length)+'"><label><input type="checkbox" class="select-record" data-id="'+esc(row.id)+'" onchange="selectOneRow(this)"> '+T('Chọn kế hoạch','选择计划','Select plan')+' · '+title+'</label></th></tr>'+[...outputGroups(row)].map(([key,group])=>operations.map((op,i)=>{
    grand[i]+=group.total[i];
    const variant=JSON.parse(key).map(x=>esc(x||'—')).join(' / ');
    const cells=days.map((date,j)=>{
@@ -76,7 +76,7 @@ function productionGantt(records){
   }).join('')).join('');
  }).join('');
  const totalLabel=T('Lũy kế (chiếc)','累计（件）','Cumulative (pcs)');
- return `<section class="panel" id="production-grid"><style>#production-grid .running{position:sticky;left:0;background:#e8edf9;z-index:2}#production-grid input:focus{outline:2px solid #737dc8}</style><h3>${T('Gantt sản lượng gia công','外发日产量甘特图','Subcontract output Gantt')}</h3><label>${T('Tháng sản xuất','生产月份','Production month')} <input type="month" value="${month}" onchange="gantMonth=this.value;render()"></label><div style="overflow:auto"><table class="mini" style="width:max-content" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="running">${totalLabel}</th><th>MPS / PO / ${T('Màu','颜色','Color')} / Size</th><th>${T('Công đoạn','工序','Operation')}</th>${days.map(d=>'<th>'+d.slice(-2)+'</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot>${totals.map((a,i)=>'<tr><th class="running">'+grand[i]+'</th><th>'+T('Tổng','合计','Total')+'</th><th>'+labels[i]+'</th>'+a.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</tfoot></table></div></section>`+outputSummary(records);
+ return `<section class="panel" id="production-grid"><style>#production-grid .running{position:sticky;left:0;background:#e8edf9;z-index:2}#production-grid input:focus{outline:2px solid #737dc8}</style><h3>${T('Gantt sản lượng gia công','外发日产量甘特图','Subcontract output Gantt')}</h3><label><input type="checkbox" id="ganttSelectAll" onchange="selectVisibleRows(this.checked)"> ${T('Chọn tất cả kế hoạch đang lọc','全选筛选后的计划','Select all filtered plans')}</label>　<label>${T('Tháng sản xuất','生产月份','Production month')} <input type="month" value="${month}" onchange="gantMonth=this.value;render()"></label><div style="overflow:auto"><table class="mini" style="width:max-content" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="running">${totalLabel}</th><th>MPS / PO / ${T('Màu','颜色','Color')} / Size</th><th>${T('Công đoạn','工序','Operation')}</th>${days.map(d=>'<th>'+d.slice(-2)+'</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot>${totals.map((a,i)=>'<tr><th class="running">'+grand[i]+'</th><th>'+T('Tổng','合计','Total')+'</th><th>'+labels[i]+'</th>'+a.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</tfoot></table></div></section>`+outputSummary(records);
 }
 function applyGrid(edits){
  const changed=new Map();
@@ -253,11 +253,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeExcelFilter()})
 window.addEventListener('resize',closeExcelFilter);
 document.addEventListener('scroll',e=>{if(!e.target.closest?.('#excelFilterPopup'))closeExcelFilter()},true);
 
-function visibleRowChecks(){return [...document.querySelectorAll('#tbody .select-record')]}
-function syncRowSelection(){const boxes=visibleRowChecks(),ids=new Set(boxes.map(b=>b.dataset.id));for(const id of selectedRows)if(!ids.has(id))selectedRows.delete(id);for(const b of boxes){b.checked=selectedRows.has(b.dataset.id);b.closest('tr').classList.toggle('row-selected',b.checked)}const all=document.getElementById('selectAllRows'),n=boxes.filter(b=>b.checked).length;if(all){all.checked=boxes.length>0&&n===boxes.length;all.indeterminate=n>0&&n<boxes.length;all.disabled=!boxes.length}document.getElementById('bulkEdit').disabled=!n;document.getElementById('bulkDelete').disabled=!n;document.getElementById('selectionCount').textContent=T('Đã chọn ','已选 ','Selected ')+n}
+function visibleRowChecks(){return [...document.querySelectorAll(document.getElementById('production-grid')?'#production-grid .select-record':'#tbody .select-record')]}
+function syncRowSelection(){const boxes=visibleRowChecks(),ids=new Set(boxes.map(b=>b.dataset.id));for(const id of selectedRows)if(!ids.has(id))selectedRows.delete(id);for(const b of boxes){b.checked=selectedRows.has(b.dataset.id);b.closest('tr').classList.toggle('row-selected',b.checked)}const all=document.getElementById('ganttSelectAll')||document.getElementById('selectAllRows'),n=boxes.filter(b=>b.checked).length;if(all){all.checked=boxes.length>0&&n===boxes.length;all.indeterminate=n>0&&n<boxes.length;all.disabled=!boxes.length}document.getElementById('bulkEdit').disabled=!n;document.getElementById('bulkDelete').disabled=!n;document.getElementById('selectionCount').textContent=T('Đã chọn ','已选 ','Selected ')+n}
 function selectOneRow(b){b.checked?selectedRows.add(b.dataset.id):selectedRows.delete(b.dataset.id);syncRowSelection()}
 function selectVisibleRows(checked){for(const b of visibleRowChecks())checked?selectedRows.add(b.dataset.id):selectedRows.delete(b.dataset.id);syncRowSelection()}
-function deleteSelectedRows(){const ids=new Set(visibleRowChecks().filter(b=>b.checked).map(b=>b.dataset.id));if(!ids.size)return;if(!confirm(T('Xóa vĩnh viễn '+ids.size+' hàng đã chọn?','永久删除已选的 '+ids.size+' 行？','Permanently delete '+ids.size+' selected rows?')))return;const old=data[page];data[page]=old.filter(r=>!ids.has(String(r.id)));try{save()}catch(e){data[page]=old;alert(e.message);return}selectedRows.clear();render()}
+function deleteSelectedRows(){const ids=new Set(visibleRowChecks().filter(b=>b.checked).map(b=>b.dataset.id));if(!ids.size)return;if(!confirm(page==='outsourcing'?T('Xóa '+ids.size+' kế hoạch và toàn bộ sản lượng ngày của các kế hoạch này?','删除 '+ids.size+' 个计划及其所有日产量记录？','Delete '+ids.size+' plans and all their daily output records?'):T('Xóa vĩnh viễn '+ids.size+' hàng đã chọn?','永久删除已选的 '+ids.size+' 行？','Permanently delete '+ids.size+' selected rows?')))return;const next={...data,[page]:data[page].filter(r=>!ids.has(String(r.id)))};try{localStorage.setItem('eo-v1',JSON.stringify(next))}catch(e){alert(e.message);return}data=next;selectedRows.clear();render()}
 
 function editSelection(){
  const ids=new Set(selectedRows);
