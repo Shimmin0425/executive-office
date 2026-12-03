@@ -6,9 +6,9 @@ function sizeTotals(records,day=''){
  const groups=new Map(),total=[0,0,0];
  for(const record of records)for(const entry of record.dailyOutput||[]){
   if(day&&day!==entry.date)continue;
-  const values=groups.get(entry.size)||[0,0,0];
+  const size=outputDim(record,entry,'size');const values=groups.get(size)||[0,0,0];
   operations.forEach((op,i)=>{const qty=Number(entry[op])||0;values[i]+=qty;total[i]+=qty});
-  groups.set(entry.size,values);
+  groups.set(size,values);
  }
  return {groups,total};
 }
@@ -24,29 +24,6 @@ const outputDims=['mps','po','color','size'];
 function outputDim(row,entry,key){return String(entry[key]??row[key]??'').trim()}
 function outputKey(row,entry){return JSON.stringify(outputDims.map(k=>outputDim(row,entry,k)))}
 let gantMonth='';
-function outputJournal(id,day='',sample=-1,focusOp=''){
- const row=data.outsourcing.find(r=>r.id===id);if(!row)return;
- const m=document.getElementById('modal'),entryList=row.dailyOutput||[];
- const title=T('Sản lượng ngày theo size','每日尺码产量','Daily output by size');
- m.innerHTML=`<header><h2>${title} · ${esc(row.style||row.mps||row.po||'')}</h2><button onclick="modal.close()">×</button></header><form><div class="fields"><label>${T('Ngày sản xuất','生产日期','Production date')}<input required type="date" name="date" value="${esc(day||productionDay||today())}"></label>${outputDims.slice(0,3).map(k=>'<label>'+({mps:'MPS',po:'PO',color:T('Màu','颜色','Color')}[k])+'<input name="'+k+'" value="'+esc(outputDim(row,entryList[sample]||{},k))+'"></label>').join('')}<label>Size<input required name="size" list="knownSizes" maxlength="50" placeholder="XS, S, M…"><datalist id="knownSizes">${[...new Set(entryList.map(e=>e.size))].map(v=>'<option value="'+esc(v)+'"></option>').join('')}</datalist></label>${outputLabels().map((v,i)=>'<label>'+v+' ('+T('chiếc','件','pcs')+')<input name="'+operations[i]+'" required type="number" min="0" max="999999999" step="1" value="0"></label>').join('')}</div><button class="primary">${T('Lưu sản lượng ngày','保存当日产量','Save daily output')}</button></form><div style="overflow:auto"><table class="mini"><thead><tr><th>${T('Ngày','日期','Date')}</th><th>MPS</th><th>PO</th><th>${T('Màu','颜色','Color')}</th><th>Size</th>${outputLabels().map(v=>'<th>'+v+'</th>').join('')}<th></th></tr></thead><tbody>${entryList.map((e,i)=>'<tr><td>'+esc(e.date)+'</td>'+outputDims.map(k=>'<td>'+esc(outputDim(row,e,k))+'</td>').join('')+operations.map(k=>'<td>'+esc(e[k])+'</td>').join('')+'<td><button type="button" data-entry="'+i+'">'+T('Sửa','编辑','Edit')+'</button></td></tr>').join('')}</tbody></table></div>`;
- const form=m.querySelector('form'),fields=form.elements;
- const sizeKey=v=>v.trim().toUpperCase();
- function match(){return entryList.find(e=>e.date===fields.date.value&&outputDims.every(k=>outputDim(row,e,k)===(k==='size'?sizeKey(fields[k].value):fields[k].value.trim())))}
- function fill(){const entry=match();for(const op of operations)fields[op].value=entry?.[op]||0}
- fields.date.onchange=fill;for(const k of outputDims)fields[k].oninput=fill;if(entryList[sample])fields.size.value=entryList[sample].size;fill();
- for(const button of m.querySelectorAll('[data-entry]'))button.onclick=()=>{const e=entryList[Number(button.dataset.entry)];fields.date.value=e.date;for(const k of outputDims)fields[k].value=outputDim(row,e,k);fill()};
- form.onsubmit=event=>{
-  event.preventDefault();const size=sizeKey(fields.size.value);if(!size){fields.size.focus();return}
-  const item={date:fields.date.value,mps:fields.mps.value.trim(),po:fields.po.value.trim(),color:fields.color.value.trim(),size,...Object.fromEntries(operations.map(k=>[k,Number(fields[k].value)]))};
-  const existing=match(),entries=existing?entryList.map(e=>e===existing?item:e):[...entryList,item];
-  const revised={...row,dailyOutput:entries.sort((a,b)=>b.date.localeCompare(a.date)||a.size.localeCompare(b.size))};
-  const next={...data,outsourcing:data.outsourcing.map(r=>r.id===id?revised:r)};
-  try{localStorage.setItem('eo-v1',JSON.stringify(next))}catch(error){alert(error.message);return}
-  data=next;gantMonth=item.date.slice(0,7);render();m.close();
- };
- if(!m.open)m.showModal();if(operations.includes(focusOp))fields[focusOp].focus();
-}
-
 let planView='gantt';
 function summaryFilters(){
  const keys={issues:['factory','dept','status','deadline'],tasks:['factory','dept','priority','status'],system:['name','status'],projects:['factory','dept','supplier','status'],orders:['factory','buyer','style','mps','label','fob'],sop:['factory','dept','version','result'],outsourcing:['factory','supplier','style','mps','status','fob']}[page];
@@ -61,33 +38,82 @@ function planTabs(){
  return page!=='outsourcing'?'':`<div class="eo-views">${[['table',T('Bảng kế hoạch','计划表','Plan table')],['gantt','Gantt']].map(([key,label])=>`<button aria-pressed="${planView===key}" onclick="planView='${key}';render()">${label}</button>`).join('')}</div>`;
 }
 
+
+function actualOutput(row,op){
+ const amounts=new Map();
+ for(const e of row.dailyOutput||[])if(+e[op]>0)amounts.set(e.date,(amounts.get(e.date)||0)+Number(e[op]));
+ const target=Number(row[op+'PlanQty'])||Number(row.qty)||0;
+ let total=0,date='',complete=false;
+ for(const [day,n] of [...amounts].sort(([a],[b])=>a.localeCompare(b))){
+  total+=n;if(!complete)date=day;if(target>0&&total>=target)complete=true;
+ }
+ return {total,date};
+}
+function outputGroups(row){
+ const planKey=outputKey(row,{}),groups=new Map([[planKey,{days:new Map(),total:[0,0,0]}]]);
+ for(const entry of row.dailyOutput||[]){
+  const key=outputKey(row,entry);
+  if(!groups.has(key))groups.set(key,{days:new Map(),total:[0,0,0]});
+  const group=groups.get(key);group.days.set(entry.date,entry);
+  operations.forEach((op,i)=>group.total[i]+=Number(entry[op])||0);
+ }
+ return groups;
+}
 function productionGantt(records){
  const month=gantMonth||today().slice(0,7),[year,num]=month.split('-').map(Number);
  const days=Array.from({length:new Date(Date.UTC(year,num,0)).getUTCDate()},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
- const totals=operations.map(()=>days.map(()=>0)), labels=outputLabels();
- const colors=['#d7e8fd','#e5ddf7','#d7eee7'];
+ const totals=operations.map(()=>days.map(()=>0)),grand=[0,0,0],labels=outputLabels();
  const body=records.map(row=>{
-  const groups=new Map();
-  (row.dailyOutput||[]).forEach((entry,index)=>{
-   const key=outputKey(row,entry);
-   if(!groups.has(key))groups.set(key,{entry,index,days:new Map()});
-   groups.get(key).days.set(entry.date,entry);
-  });
-  if(!groups.size)groups.set('',{entry:{},index:-1,days:new Map()});
-  const identity=esc([row.factory,row.style,row.supplier].filter(Boolean).join(' · '));
-  return '<tr><th colspan="'+(days.length+3)+'">'+identity+' <button data-id="'+esc(row.id)+'" onclick="outputJournal(this.dataset.id,\''+days[0]+'\')">'+T('Nhập sản lượng','录入产量','Enter output')+'</button></th></tr>'+[...groups.values()].map(group=>operations.map((op,j)=>{
-   let total=0;
-   const cells=days.map((date,i)=>{
-    const e=group.days.get(date),n=Number(e?.[op])||0;
-    totals[j][i]+=n;total+=n;
-    return `<td style="padding:1px"><button style="min-width:42px;width:100%;background:${n?colors[j]:'transparent'}" data-id="${esc(row.id)}" onclick="outputJournal(this.dataset.id,'${date}',${group.index},'${op}')" title="${date} · ${labels[j]}">${e?n:'·'}</button></td>`;
+  const title=[row.factory,row.style,row.supplier].filter(Boolean).map(esc).join(' · ');
+  return '<tr><th colspan="'+(3+days.length)+'">'+title+'</th></tr>'+[...outputGroups(row)].map(([key,group])=>operations.map((op,i)=>{
+   grand[i]+=group.total[i];
+   const variant=JSON.parse(key).map(x=>esc(x||'—')).join(' / ');
+   const cells=days.map((date,j)=>{
+    const value=group.days.get(date)?.[op]??'';totals[i][j]+=Number(value)||0;
+    return `<td style="padding:0"><input class="daily-cell" inputmode="numeric" autocomplete="off" aria-label="${variant} · ${labels[i]} · ${date}" data-id="${esc(row.id)}" data-key="${esc(key)}" data-op="${op}" data-date="${date}" value="${esc(value)}" style="width:58px;text-align:right;border:1px solid #e1e6f3;padding:7px"></td>`;
    }).join('');
-   const variant=outputDims.map(k=>outputDim(row,group.entry,k)||'—').map(esc).join(' / ');
-   return '<tr>'+(j===0?'<th rowspan="3" style="position:sticky;left:0;background:#f6f7ff">'+variant+'</th>':'')+'<th>'+labels[j]+'</th>'+cells+'<th>'+total+'</th></tr>';
+   return '<tr class="daily-line"><th class="running">'+group.total[i]+'</th><th>'+variant+'</th><th>'+labels[i]+'</th>'+cells+'</tr>';
   }).join('')).join('');
  }).join('');
- const totalLabel=T('Tổng','合计','Total');
- return `<section class="panel"><h3>${T('Gantt sản lượng gia công','外发日产量甘特图','Subcontract output Gantt')}</h3><label>${T('Tháng sản xuất','生产月份','Production month')} <input type="month" value="${month}" onchange="gantMonth=this.value;render()"></label><div style="overflow:auto"><table class="mini" style="width:max-content"><thead><tr><th>MPS / PO / ${T('Màu','颜色','Color')} / Size</th><th>${T('Công đoạn','工序','Operation')}</th>${days.map(d=>'<th>'+d.slice(-2)+'</th>').join('')}<th>${totalLabel}</th></tr></thead><tbody>${body}</tbody><tfoot>${totals.map((arr,j)=>'<tr><th>'+totalLabel+'</th><th>'+labels[j]+'</th>'+arr.map(n=>'<td>'+n+'</td>').join('')+'<th>'+arr.reduce((a,b)=>a+b,0)+'</th></tr>').join('')}</tfoot></table></div></section>`+outputSummary(records);
+ const totalLabel=T('Lũy kế (chiếc)','累计（件）','Cumulative (pcs)');
+ return `<section class="panel" id="production-grid"><style>#production-grid .running{position:sticky;left:0;background:#e8edf9;z-index:2}#production-grid input:focus{outline:2px solid #737dc8}</style><h3>${T('Gantt sản lượng gia công','外发日产量甘特图','Subcontract output Gantt')}</h3><label>${T('Tháng sản xuất','生产月份','Production month')} <input type="month" value="${month}" onchange="gantMonth=this.value;render()"></label><div style="overflow:auto"><table class="mini" style="width:max-content" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="running">${totalLabel}</th><th>MPS / PO / ${T('Màu','颜色','Color')} / Size</th><th>${T('Công đoạn','工序','Operation')}</th>${days.map(d=>'<th>'+d.slice(-2)+'</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot>${totals.map((a,i)=>'<tr><th class="running">'+grand[i]+'</th><th>'+T('Tổng','合计','Total')+'</th><th>'+labels[i]+'</th>'+a.map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')}</tfoot></table></div></section>`+outputSummary(records);
+}
+function applyGrid(edits){
+ const changed=new Map();
+ for(const [input,raw] of edits){
+  const value=raw.trim();if(value&&!/^\d{1,9}$/.test(value))throw Error(T('Chỉ nhập số nguyên từ 0 đến 999999999','请输入非负整数','Enter whole numbers from 0 to 999999999'));
+  const {id,key,op,date}=input.dataset;
+  if(!changed.has(id)){const source=data.outsourcing.find(r=>r.id===id);changed.set(id,{...source,dailyOutput:(source.dailyOutput||[]).map(e=>({...e}))})}
+  const row=changed.get(id);let e=row.dailyOutput.find(x=>x.date===date&&outputKey(row,x)===key);
+  if(!e){e={date};if(key!==outputKey(row,{}))outputDims.forEach((k,i)=>e[k]=JSON.parse(key)[i]);row.dailyOutput.push(e)}
+  if(value==='')delete e[op];else e[op]=Number(value);
+  row[op+'ActualQty']=actualOutput(row,op).total;row[op+'Actual']=actualOutput(row,op).date;
+ }
+ const next={...data,outsourcing:data.outsourcing.map(r=>changed.get(r.id)||r)};
+ localStorage.setItem('eo-v1',JSON.stringify(next));data=next;
+}
+function gridLines(cell){return [...cell.closest('table').querySelectorAll('.daily-line')].map(r=>[...r.querySelectorAll('input')])}
+function gridChange(event){
+ const input=event.target;if(!input.matches('.daily-cell'))return;
+ try{applyGrid([[input,input.value]]);input.defaultValue=input.value;
+ const records=rows(page).filter(r=>schemas[page].every(f=>matchesExcelFilter(r,f)));
+ const template=document.createElement('div');template.innerHTML=productionGantt(records);
+ const table=input.closest('table'),fresh=template.querySelector('table');
+ if(table.tBodies[0].rows.length!==fresh.tBodies[0].rows.length){render();return}
+ table.querySelectorAll('tbody .running').forEach((cell,i)=>cell.textContent=fresh.querySelectorAll('tbody .running')[i].textContent);
+ table.tFoot.innerHTML=fresh.tFoot.innerHTML;const host=document.getElementById('production-grid');host.nextElementSibling.replaceWith(template.lastElementChild);
+ }catch(error){input.value=input.defaultValue;alert(error.message)}
+}
+function gridKey(event){
+ const cell=event.target;if(!cell.matches('.daily-cell')||event.key!=='Enter')return;
+ event.preventDefault();const lines=gridLines(cell),i=lines.findIndex(r=>r.includes(cell)),j=lines[i].indexOf(cell);
+ const next=lines[i+(event.shiftKey?-1:1)]?.[j];if(next){next.focus();next.select()}else cell.blur();
+}
+function gridPaste(event){
+ const cell=event.target;if(!cell.matches('.daily-cell'))return;event.preventDefault();
+ const matrix=event.clipboardData.getData('text/plain').replace(/\r/g,'').replace(/\n$/,'').split('\n').map(r=>r.split('\t'));
+ const lines=gridLines(cell),i=lines.findIndex(r=>r.includes(cell)),j=lines[i].indexOf(cell),edits=[];
+ try{matrix.forEach((row,y)=>row.forEach((v,x)=>{const target=lines[i+y]?.[j+x];if(!target)throw Error(T('Vùng dán vượt phạm vi bảng','粘贴区域超出范围','Paste exceeds grid bounds'));edits.push([target,v])}));applyGrid(edits);render()}catch(error){alert(error.message)}
 }
 function filteredOrders(){return rows('orders').filter(r=>schemas.orders.every(f=>matchesExcelFilter(r,f)))}
 
@@ -103,7 +129,7 @@ function cloudSetup(){
  m.showModal();m.querySelector('form').onsubmit=e=>{e.preventDefault();if(syncBusy)return;cloudRepo=e.target.repo.value.trim();cloudToken=e.target.token.value.trim();e.target.token.value='';m.close();cloudSync(true)};
 }
 async function cloudSync(interactive=false){
- if(!cloudToken||syncBusy||document.querySelector('dialog[open]')||document.activeElement?.isContentEditable)return;
+ if(!cloudToken||syncBusy||document.querySelector('dialog[open]')||(document.activeElement?.isContentEditable||document.activeElement?.matches('.daily-cell')))return;
  syncBusy=true;
  try{
   const root='https://api.github.com/repos/'+cloudRepo,headers={Authorization:'Bearer '+cloudToken,Accept:'application/vnd.github+json'};
@@ -147,7 +173,7 @@ function nextCode(prefix,records,key){return prefix+String(1+records.reduce((n,r
 function initializeOffice(){
  pages.outsourcing=L('Kế hoạch gia công','外发加工计划','Subcontract production plan');
  schemas.projects.splice(-1,0,F('condition','Tình trạng dự án','项目情况','Project condition','long'));
- schemas.outsourcing=[factory,F('supplier','Đơn vị gia công','加工厂','Subcontractor'),F('style','Style','款号','Style'),F('mps','MPS','工单号','MPS'),F('po','PO','订单号','PO'),F('color','Màu','颜色','Color'),F('qty','SL đặt hàng','订单数量','Order Qty','number'),deadline,status];
+ schemas.outsourcing=[factory,F('supplier','Đơn vị gia công','加工厂','Subcontractor'),F('style','Style','款号','Style'),F('mps','MPS','工单号','MPS'),F('po','PO','订单号','PO'),F('color','Màu','颜色','Color'),F('size','Size','尺码','Size'),F('qty','SL đặt hàng','订单数量','Order Qty','number'),deadline,status];
  for(const [key,vi,zh,en] of [['prep','Chuẩn bị','产前准备','Preparation'],['cut','Cắt','裁剪','Cutting'],['sew','May','车缝','Sewing'],['pack','Đóng thùng','装箱','Packing'],['ship','Xuất hàng','出货','Shipment']]){
   for(const [suffix,v,c,e] of [['Plan','kế hoạch','计划','planned'],['Actual','thực tế','实际','actual']]){
    schemas.outsourcing.push(F(key+suffix,vi+' '+v,zh+c+'日期',en+' '+e+' date','date'));
@@ -175,7 +201,7 @@ const L=(v,c,e)=>[v,c,e], F=(k,v,c,e,t='text')=>({k,l:L(v,c,e),t});const factori
  const short=Math.max(0,packed-shipped), cutShort=Math.max(0,shipped-(Number(r.cut)||0));
  const percent=(n,base)=>base?(100*n/base).toFixed(1)+'%':'0%';
  return {short,shortpct:percent(short,packed),cutshort:cutShort,cutpct:percent(cutShort,shipped)}[k];
-}const training={todo:L('Chưa bắt đầu','未开始','Not Started'),doing:L('Đang đào tạo','培训中','Training in Progress'),done:L('Đã hoàn thành','已完成','Completed')};function val(r,f){return f.t==='training'?tr(training[r[f.k]]||training.todo): f.t==='calc'?calc(r,f.k):f.t==='status'?tr(statuses[r[f.k]]||statuses.todo):f.t==='priority'?tr(priorities[r[f.k]]||priorities.normal):r[f.k]??''}function rows(k){return data[k].filter(r=>!followMode||k!==page||followRules[followMode](r)).filter(r=>!document.getElementById('factory').value||!r.factory||r.factory===document.getElementById('factory').value)}function language(x){lang=+x;render()}function go(k){orderDetails=false;followMode='';selectedRows.clear();page=k;filters={};render()}function card(l,v){return `<div class="card">${l}<b>${v}</b></div>`}function overdue(r){return r.fob&&r.fob<today()&&+r.ship<+r.qty}function factoryHero(){let photo=localStorage.getItem('eo-photo');return `<div class="hero"><img alt="Factory" src="${photo||'data:image/svg+xml,'+encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1000 170\"><defs><linearGradient id=\"g\"><stop stop-color=\"#d2e6fb\"/><stop offset=\"1\" stop-color=\"#e4dafa\"/></linearGradient><pattern id=\"w\" width=\"31\" height=\"27\" patternUnits=\"userSpaceOnUse\"><rect x=\"3\" y=\"2\" width=\"19\" height=\"15\" rx=\"2\" fill=\"#ccdff3\" stroke=\"#8097bd\"/></pattern></defs><rect width=\"1000\" height=\"170\" fill=\"url(#g)\"/><g fill=\"#cad4eb\" stroke=\"#90a1c2\" stroke-width=\"2\"><path d=\"M210 146V84l85-34v34l85-34v34l85-34v96zM465 146V72h280v74zM716 72l5-51h16l4 51zM750 146V97l67-26v26l65-26v75z\"/><rect x=\"225\" y=\"95\" width=\"224\" height=\"47\" fill=\"url(#w)\"/><rect x=\"484\" y=\"84\" width=\"214\" height=\"54\" fill=\"url(#w)\"/></g><path d=\"M0 148h1000\" stroke=\"#9bacca\"/></svg>")}"><div><h2></h2><p>VA1 | VA2 | VAG | VAS | CA1</p></div><button onclick="document.getElementById('photo').click()">${T('Đổi ảnh nhà máy','更换工厂图片','Change factory photo')}</button></div>`}
+}const training={todo:L('Chưa bắt đầu','未开始','Not Started'),doing:L('Đang đào tạo','培训中','Training in Progress'),done:L('Đã hoàn thành','已完成','Completed')};function val(r,f){if(r.dailyOutput?.length&&/^(cut|sew|pack)Actual(Qty)?$/.test(f.k)){const op=f.k.split('Actual')[0];if(r.dailyOutput.some(e=>Object.hasOwn(e,op)))return actualOutput(r,op)[f.k.endsWith('Qty')?'total':'date']}return f.t==='training'?tr(training[r[f.k]]||training.todo): f.t==='calc'?calc(r,f.k):f.t==='status'?tr(statuses[r[f.k]]||statuses.todo):f.t==='priority'?tr(priorities[r[f.k]]||priorities.normal):r[f.k]??''}function rows(k){return data[k].filter(r=>!followMode||k!==page||followRules[followMode](r)).filter(r=>!document.getElementById('factory').value||!r.factory||r.factory===document.getElementById('factory').value)}function language(x){lang=+x;render()}function go(k){orderDetails=false;followMode='';selectedRows.clear();page=k;filters={};render()}function card(l,v){return `<div class="card">${l}<b>${v}</b></div>`}function overdue(r){return r.fob&&r.fob<today()&&+r.ship<+r.qty}function factoryHero(){let photo=localStorage.getItem('eo-photo');return `<div class="hero"><img alt="Factory" src="${photo||'data:image/svg+xml,'+encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1000 170\"><defs><linearGradient id=\"g\"><stop stop-color=\"#d2e6fb\"/><stop offset=\"1\" stop-color=\"#e4dafa\"/></linearGradient><pattern id=\"w\" width=\"31\" height=\"27\" patternUnits=\"userSpaceOnUse\"><rect x=\"3\" y=\"2\" width=\"19\" height=\"15\" rx=\"2\" fill=\"#ccdff3\" stroke=\"#8097bd\"/></pattern></defs><rect width=\"1000\" height=\"170\" fill=\"url(#g)\"/><g fill=\"#cad4eb\" stroke=\"#90a1c2\" stroke-width=\"2\"><path d=\"M210 146V84l85-34v34l85-34v34l85-34v96zM465 146V72h280v74zM716 72l5-51h16l4 51zM750 146V97l67-26v26l65-26v75z\"/><rect x=\"225\" y=\"95\" width=\"224\" height=\"47\" fill=\"url(#w)\"/><rect x=\"484\" y=\"84\" width=\"214\" height=\"54\" fill=\"url(#w)\"/></g><path d=\"M0 148h1000\" stroke=\"#9bacca\"/></svg>")}"><div><h2></h2><p>VA1 | VA2 | VAG | VAS | CA1</p></div><button onclick="document.getElementById('photo').click()">${T('Đổi ảnh nhà máy','更换工厂图片','Change factory photo')}</button></div>`}
 const glyphs=["<path d=\"M3 10l9-7 9 7v11H3z M9 21v-8h6v8\"/>", "<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 3h6v4H9z M8 11h8 M8 15h8\"/>", "<rect x=\"4\" y=\"4\" width=\"16\" height=\"17\" rx=\"3\"/><path d=\"m8 12 3 3 6-7\"/>", "<path d=\"M4 7h16 M4 17h16\"/><circle cx=\"9\" cy=\"7\" r=\"3\" fill=\"white\"/><circle cx=\"15\" cy=\"17\" r=\"3\" fill=\"white\"/>", "<path d=\"M3 21V9l6 4V8l6 4V3h4l2 18z M7 17h2 M13 17h2\"/>", "<path d=\"M3 3v18h18 M7 16v-5 M12 16V6 M17 16v-8\"/>", "<path d=\"M12 5v16 M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 2-4-4-9-2z\"/>", "<path d=\"M10 7a2 2 0 1 1 3 2l-1 2 9 6q2 2-1 3H4q-3-1-1-3l9-6\"/>", "<path d=\"m3 8 9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5\"/>", "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v6l4 2\"/>", "<path d=\"m4 12 5 5L20 6\"/>", "<path d=\"m3 7 9-4 9 4v13H3z M3 7l9 5 9-5 M12 12v8\"/>", "<path d=\"M2 5h13v13H2z M15 10h4l3 4v4h-7\"/><circle cx=\"6\" cy=\"19\" r=\"2\" fill=\"white\"/><circle cx=\"18\" cy=\"19\" r=\"2\" fill=\"white\"/>", "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 22v-3a8 8 0 0 1 16 0v3\"/>"];function icon(i){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[i]}</svg>`;}
 function trend(a){let days=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-(6-i)*5);return d.toISOString().slice(0,10)}),values=days.map(d=>a.filter(r=>r.fob&&r.fob<d&&+r.ship<+r.qty).length),max=Math.max(4,...values),pts=values.map((v,i)=>[32+i*46,112-v/max*92]);return `<svg class="trend" viewBox="0 0 340 145"><defs><linearGradient id="trendfill" x2="0" y2="1"><stop stop-color="#f4a7d3" stop-opacity=".55"/><stop offset="1" stop-color="#f4a7d3" stop-opacity=".04"/></linearGradient></defs>${[0,1,2,3,4].map(i=>`<path d="M32 ${112-i*23}H315" stroke="#e5e3f5"/><text x="24" y="${116-i*23}" text-anchor="end">${Math.round(max*i/4)}</text>`).join('')}<path d="M32 112 L${pts.map(p=>p.join(' ')).join(' L')} L308 112Z" fill="url(#trendfill)"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#d96bb1" stroke-width="2.5"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3.5" fill="white" stroke="#d96bb1"/><text x="${x}" y="${y-8}" text-anchor="middle">${values[i]}</text><text x="${x}" y="130" text-anchor="middle">${days[i].slice(5)}</text>`).join('')}</svg><small>${T('Ước tính theo FOB và số lượng chưa xuất hiện tại; không phải lịch sử thực tế.','按FOB及当前未出货量估算，非历史实绩。','Estimated from FOB and current unshipped orders; not historical actuals.')}</small>`;}
 function dashboard(){let a=page==='orders'?filteredOrders():rows('orders'),poKey=r=>JSON.stringify([r.factory,r.buyer,r.po||r.mps||r.id]),countPO=rs=>new Set(rs.map(poKey)).size,sum=(k,rs=a)=>rs.reduce((s,r)=>s+(+r[k]||0),0),late=a.filter(overdue),done=a.filter(r=>+r.qty>0&&+r.ship>=+r.qty),active=a.filter(r=>!overdue(r)&&!done.includes(r)),unique=k=>new Set(a.map(r=>r[k]).filter(Boolean)).size,pct=(k,rs=a)=>sum('qty',rs)?Math.round(sum(k,rs)/sum('qty',rs)*100):0,fmt=n=>n.toLocaleString(), total=a.length||1, d=done.length/total*100, l=late.length/total*100;let labels=[T('Đang sản xuất','生产中','In production'),T('Hoàn thành','已完成','Completed'),T('Trễ hạn','逾期','Overdue')],colors=['#9daaf8','#a6dfc3','#f2a4c3'];let mini=(heads,body)=>`<table class="mini"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`, cells=vs=>`<tr>${vs.map(v=>`<td>${v}</td>`).join('')}</tr>`,bar=p=>`<div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`,panel=(title,body)=>`<div class="panel"><h3>${title}</h3>${body}</div>`, kpi=(label,value,ico)=>`<button class="card" onclick="drill('orders','${ico===9?'late':ico===10?'current':''}')">${label}<b>${value}</b><span class="kicon">${ico}</span><small>${T('Tổng hợp thực tế','实际汇总','Actual summary')}</small></button>`;
