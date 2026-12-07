@@ -228,6 +228,12 @@ EO819.init();
 const eoOriginalVal = val;
 val = function(r,f) {
  if(page==='outsourcing' && /^(cut|sew|pack)Actual(Qty)?$/.test(f.k)){
+  // Only one PO in a grouped departure carries the displayed numeric rollup.
+  // The complete group total is also visible in the shipment summary.
+  if(planView==='table'&&r.id&&data.outsourcing.some(x=>EO819.groupId(x)===EO819.groupId(r))){
+   const leader=data.outsourcing.find(x=>EO819.groupId(x)===EO819.groupId(r));
+   if(leader&&leader.id!==r.id)return '';
+  }
   const op=f.k.split('Actual')[0],result=EO819.rollup(r,op);
   if((data.outputLedger||[]).some(e=>EO819.groupId({...e,extendDate:e.shipmentDate})===EO819.groupId(r)&&e.op===op)||(r.dailyOutput||[]).some(e=>Object.hasOwn(e,op)))
    return f.k.endsWith('Qty')?result.total:result.date;
