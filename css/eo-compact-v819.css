@@ -1,13 +1,5 @@
 /* Executive Office V8.19 — pastel compact extension */
 body.eo-compact{--text-scale:.84}
-body.eo-compact aside{width:58px!important;padding:8px 5px!important}
-body.eo-compact main{margin-left:58px!important;padding:8px 9px 34px!important}
-body.eo-compact .tabs{left:58px!important;padding:4px 8px!important;gap:3px!important}
-body.eo-compact aside h2{font-size:0!important;padding:6px 0 9px!important}
-body.eo-compact aside h2:before{width:36px!important;height:36px!important;margin:0 auto!important;position:static!important;display:block!important}
-body.eo-compact aside h2:after,body.eo-compact aside .foot{display:none!important}
-body.eo-compact aside nav button{font-size:0!important;justify-content:center!important;padding:6px 3px!important;min-height:32px!important;margin:2px 0!important;gap:0!important}
-body.eo-compact aside nav button span{font-size:18px!important;width:22px!important;height:22px!important}
 body.eo-compact header{margin-bottom:5px!important;padding:2px 0!important;min-height:34px!important}
 body.eo-compact header h1{font-size:16px!important;line-height:1.2!important;letter-spacing:0!important}
 body.eo-compact header #subtitle{display:none!important}
@@ -74,11 +66,9 @@ body.eo-compact .eo-output-controls{margin:4px 0!important}
 #excelFilterPopup .ef-list{max-height:240px}
 @media(max-width:950px){.eo-production-totals{margin-left:0}.eo-section-heading{align-items:flex-start}}
 
-/* Keep sidebar submodules visible and clickable in every density. */
-body.eo-compact aside,body.eo-compact.nav-small aside{width:180px!important;z-index:100!important;overflow-y:auto!important;pointer-events:auto!important}
-body.eo-compact main,body.eo-compact.nav-small main{margin-left:180px!important}
-body.eo-compact .tabs,body.eo-compact.nav-small .tabs{left:180px!important}
-body.eo-compact aside nav button,body.nav-small aside nav button{font-size:11px!important;justify-content:flex-start!important;text-align:left!important;white-space:normal!important;pointer-events:auto!important;min-height:30px!important;width:100%!important}
-body.eo-compact aside nav button span{flex-shrink:0;margin-right:5px}
-body.nav-small #nav>div,body.eo-compact #nav>div{display:block!important;margin-left:8px!important}
-#nav,#nav button,#tabs button{pointer-events:auto!important;cursor:pointer}
+
+body.eo-compact:not(.nav-small) aside{width:225px!important;padding:12px 8px!important;overflow-y:auto}
+body.eo-compact:not(.nav-small) main{margin-left:225px!important}
+body.eo-compact:not(.nav-small) .tabs{left:225px!important}
+body.eo-compact:not(.nav-small) nav button{font-size:13px!important;text-align:left;white-space:normal;min-height:34px}
+body.nav-small #nav>div button{font-size:10px!important;white-space:normal;overflow-wrap:anywhere;padding:4px 0}
