@@ -73,7 +73,7 @@ quotePage=function(){
  let body='';
  for(const s of sections.values())for(const [i,c] of s.colors.entries())
   body+='<tr><td>'+esc(s.style)+'</td><td>'+esc(s.mps)+'</td><td>'+esc(s.date)+'</td><td>'+esc(c.color)+'</td><td>'+fmt(c.qty)+'</td><td>'+(i===0?s.qty.toLocaleString():'')+'</td><td>'+fmt(c.proposed)+'</td><td>'+fmt(c.negotiated)+'</td><td>'+fmt(c.closed)+'</td></tr>';
- return choose+table+body+'</tbody></table></div><small>'+T('Giá có thể cập nhật trực tiếp ở bảng báo giá bên dưới.','可在下方报价表直接修改价格。','Edit rates directly in the quotation table below.')+'</small></section>'+original;
+ return original;
 };
 function eoPickStyle(style){if(style)quoteFilters.style=[style];else delete quoteFilters.style;render()}
 function eoShipSchedule(records){
@@ -93,7 +93,7 @@ tablePage=function(){
  const original=eoOldTablePage();
  if(page==='outsourcing'&&planView==='table'){
   const shown=rows(page).filter(r=>schemas[page].every(f=>matchesExcelFilter(r,f)));
-  return eoShipSchedule(shown)+original;
+  return original;
  }
  if(page!=='outsourcing')return original.replace('<button onclick="exportExcel()">','<button onclick="exportExcel(true)">'+T('Tải mẫu Excel','下载 Excel 模板','Download Excel template')+'</button> <button onclick="exportExcel()">');
  return original;
