@@ -141,7 +141,7 @@ const EO819 = (() => {
   const prior=new Map(data.outsourcing.map(r=>[key4(r),r]));
   if(prior.size!==data.outsourcing.length)throw Error(label('Dữ liệu cũ có khóa PO trùng nhau, cần đối chiếu trước khi nhập','存在重复的订单唯一键','Existing plan has duplicate PO keys; reconcile before importing'));
   const seen=new Set(),updates=new Map(),newRows=[];
-  const protectedKeys=new Set(['id','dailyOutput','cutActual','cutActualQty','sewActual','sewActualQty','packActual','packActualQty','shipActual','shipActualQty']);
+  const protectedKeys=new Set(['id','dailyOutput','cutActual','cutActualQty','sewActual','sewActualQty','packActual','packActualQty','shipActual','shipActualQty','shipDate']);
   for(const [index,line] of rr.slice(1).entries()){
    if(!line.some(x=>norm(x)))continue;
    const patch={};
@@ -190,19 +190,28 @@ const EO819 = (() => {
  }
  function priceImport(rr){
   const heads=fieldsFrom(rr[0]||[]),dateColumn=(rr[0]||[]).findIndex(h=>['đợt xuất','shipment date','交期'].includes(norm(h).toLowerCase()));
-  const original=groups(),updated=new Map();
+  const index=new Map(),updated=new Map(),ident=['factory','supplier','buyer','season','style','mps','color'];
+  for(const r of data.outsourcing){
+   const k=JSON.stringify(ident.map(x=>norm(r[x])).concat([shippingDate(r)]));
+   if(!index.has(k))index.set(k,{...r,shipmentDate:shippingDate(r),members:[]});
+   index.get(k).members.push(r.id);
+  }
   for(const [n,line] of rr.slice(1).entries()){
    if(!line.some(x=>norm(x)))continue;
    const input={};heads.forEach((k,i)=>{if(k)input[k]=line[i]??''});
    const date=dateColumn<0?'':isoDate(line[dateColumn]);
-   const matching=original.filter(g=>['style','mps','color'].every(k=>norm(input[k])===norm(g[k]))&&(!date||date===g.shipmentDate));
-   if(matching.length!==1)throw Error(label('Dòng báo giá chưa xác định được đúng đợt xuất','报价行未确定唯一交期','Quotation row does not match a unique shipment group')+': '+(n+2));
-   const group=matching[0],patch={};
+   if(['style','mps','color'].some(k=>!norm(input[k])))throw Error('Missing quote key, Excel row '+(n+2));
+   const matching=[...index.values()].filter(g=>
+    ident.every(k=>!norm(input[k])||norm(input[k])===norm(g[k]))&&
+    (!date||date===g.shipmentDate));
+   if(matching.length!==1)throw Error(label('Báo giá phải xác định đúng nhà gia công, màu và đợt xuất','报价必须匹配唯一的加工商、颜色与交期','Quotation must match exactly one subcontractor, color and shipment')+': '+(n+2));
+   const patch={},group=matching[0];
    for(const k of ['proposedRate','negotiatedRate','closedRate','contractRate','quoteNo','quoteCM','agreedCut','agreedSew','agreedPack','washCost']){
     if(!Object.hasOwn(input,k)||norm(input[k])==='')continue;
     if(k==='quoteNo')patch[k]=norm(input[k]);
     else {const rate=Number(String(input[k]).replace(/,/g,''));if(!Number.isFinite(rate)||rate<0)throw Error('Invalid price, row '+(n+2));patch[k]=rate}
    }
+   if(Object.hasOwn(patch,'closedRate'))patch.contractRate=patch.closedRate;
    for(const id of group.members){if(updated.has(id))throw Error('Duplicate quote group, row '+(n+2));updated.set(id,patch)}
   }
   if(!updated.size)throw Error('Empty quotation');
