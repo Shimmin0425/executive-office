@@ -1,0 +1,21 @@
+name: Executive Office V8.19 acceptance tests
+on:
+  pull_request:
+    paths:
+      - "js/eo-data-v819.js"
+      - "js/eo-ui-v819.js"
+      - "tests/v819-acceptance.cjs"
+      - ".github/workflows/v819-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "js/eo-data-v819.js"
+      - "js/eo-ui-v819.js"
+      - "tests/v819-acceptance.cjs"
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run self-contained acceptance tests
+        run: node tests/v819-acceptance.cjs

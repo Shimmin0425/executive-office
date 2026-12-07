@@ -1,0 +1,75 @@
+/* Executive Office V8.19 — pastel compact extension */
+body.eo-compact{--text-scale:.84}
+body.eo-compact aside{width:58px!important;padding:8px 5px!important}
+body.eo-compact main{margin-left:58px!important;padding:8px 9px 34px!important}
+body.eo-compact .tabs{left:58px!important;padding:4px 8px!important;gap:3px!important}
+body.eo-compact aside h2{font-size:0!important;padding:6px 0 9px!important}
+body.eo-compact aside h2:before{width:36px!important;height:36px!important;margin:0 auto!important;position:static!important;display:block!important}
+body.eo-compact aside h2:after,body.eo-compact aside .foot{display:none!important}
+body.eo-compact aside nav button{font-size:0!important;justify-content:center!important;padding:6px 3px!important;min-height:32px!important;margin:2px 0!important;gap:0!important}
+body.eo-compact aside nav button span{font-size:18px!important;width:22px!important;height:22px!important}
+body.eo-compact header{margin-bottom:5px!important;padding:2px 0!important;min-height:34px!important}
+body.eo-compact header h1{font-size:16px!important;line-height:1.2!important;letter-spacing:0!important}
+body.eo-compact header #subtitle{display:none!important}
+body.eo-compact header select{padding:3px 6px!important;font-size:11px!important}
+body.eo-compact header .profile{font-size:10px!important}
+body.eo-compact header #avatar{width:28px!important;height:28px!important}
+body.eo-compact .hero{height:53px!important;margin-bottom:5px!important}
+body.eo-compact .cards{gap:4px!important;margin-bottom:4px!important}
+body.eo-compact .card{min-height:42px!important;padding:5px 7px!important;line-height:1.1!important}
+body.eo-compact .card b{font-size:16px!important;margin:2px 0!important}
+body.eo-compact .card .kicon{display:none!important}
+body.eo-compact .panel{padding:7px 9px!important}
+body.eo-compact .panel h3{font-size:12px!important;margin-bottom:4px!important}
+body.eo-compact .module-summary{margin-bottom:5px!important;padding:6px!important}
+body.eo-compact .summary-grid{gap:4px!important}
+body.eo-compact .summary-kpi{min-height:40px!important;padding:4px 6px!important;gap:5px!important}
+body.eo-compact .summary-kpi .summary-icon{display:none!important}
+body.eo-compact .summary-kpi b{font-size:17px!important}
+body.eo-compact .summary-progress{margin-top:4px!important}
+body.eo-compact .toolbar,body.eo-compact .eo-filters{padding:5px 7px!important;margin:4px 0!important;gap:4px!important}
+body.eo-compact button,body.eo-compact input,body.eo-compact select{font-size:11px}
+body.eo-compact .toolbar button,body.eo-compact .eo-filters button{padding:3px 5px!important;min-height:22px!important}
+body.eo-compact .toolbar small{display:none!important}
+body.eo-compact .tablewrap,body.eo-compact #production-grid .output-scroll{max-height:77vh!important}
+body.eo-compact th,body.eo-compact td{padding:3px 5px!important;height:23px!important;line-height:1.12!important}
+body.eo-compact th .excel-filter{margin-top:2px!important;padding:2px 3px!important}
+body.eo-compact .actions button{padding:1px 3px!important}
+body.eo-compact .quote-progress{margin:3px 0!important;padding:3px 6px!important}
+body.eo-compact .eo-output-controls{margin:4px 0!important}
+.eo-shipment,.eo-negotiation,.eo-production-kpi{margin:7px 0!important;border:1px solid #dce4f5!important;border-radius:12px;background:linear-gradient(110deg,#fbfdff,#f8f5ff)!important}
+.eo-section-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.eo-section-heading h3{margin:0!important;color:#494b9d!important}
+.eo-section-heading strong{font-size:12px;color:#5264a1}
+.eo-shipment{max-height:260px;overflow:auto}
+.eo-shipment details{border:1px solid #e6e9f7;border-radius:7px;background:#fff;margin:4px 0}
+.eo-shipment summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;cursor:pointer;font-size:12px;color:#3f4792}
+.eo-shipment summary b{flex:none;color:#6761bb}
+.eo-shipment details[open] summary{background:#f0efff}
+.eo-shipment .mini{width:100%;table-layout:auto}
+.eo-shipment .mini th,.eo-shipment .mini td{position:static!important;text-align:left!important}
+.eo-negotiation select{padding:6px;min-width:170px;border-color:#d4d9ee}
+.eo-price-overview{overflow:auto;max-height:230px;margin:8px 0}
+.eo-price-overview .mini th,.eo-price-overview .mini td{white-space:nowrap!important;padding:6px 8px!important}
+.eo-output-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0}
+.eo-output-controls label{display:inline-flex;align-items:center;gap:4px;color:#505d87;font-size:12px}
+.eo-output-controls input{padding:5px 7px}
+.eo-mode{display:flex;gap:4px}
+.eo-mode button{padding:5px 10px;background:#eff0ff;color:#635da4}
+.eo-mode button.active{background:#9999e6;color:white}
+.eo-production-totals{display:flex;gap:11px;margin-left:auto;padding:5px 9px;background:#f4f7ff;border-radius:8px;font-size:12px}
+#production-grid .output-scroll{overflow:auto;max-height:64vh}
+#production-grid .mini{width:max-content;min-width:100%;table-layout:fixed}
+#production-grid .mini th,#production-grid .mini td{padding:4px 5px;white-space:nowrap}
+#production-grid .daily-cell{width:62px;min-width:52px;padding:4px;border:1px solid #e2e5f2;border-radius:4px;text-align:right}
+#production-grid .op-cut{--eo-row:#e8f5ff}
+#production-grid .op-sew{--eo-row:#f1eaff}
+#production-grid .op-pack{--eo-row:#e9f8ed}
+#production-grid .daily-line:hover td{background:var(--eo-row)!important}
+#production-grid .day-mark{padding:2px 5px;background:#eeefff;border:0;border-radius:4px;color:#5854ab}
+#production-grid .output-trash{padding:2px 5px!important}
+#production-grid .row-select{width:30px!important}
+.eo-output-footer{display:flex;align-items:center;gap:8px;padding:8px 0}
+#excelFilterPopup{box-shadow:0 14px 40px #6b69b533!important}
+#excelFilterPopup .ef-list{max-height:240px}
+@media(max-width:950px){.eo-production-totals{margin-left:0}.eo-section-heading{align-items:flex-start}}
