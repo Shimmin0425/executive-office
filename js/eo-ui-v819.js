@@ -17,6 +17,17 @@
   ['deadline','Hạn xử lý','截止日期','Due date','date']
  ])if(!schemas.projects.some(f=>f.k===key))schemas.projects.push(F(key,vi,zh,en,type));
 })();
+// Daily output is the source of truth; prevent editing production actuals in PO cells.
+for(const f of schemas.outsourcing)if(/^(cut|sew|pack)Actual(Qty)?$/.test(f.k))f.t='calc';
+const eoOriginalSaveQuoteCell=saveQuoteCell;
+saveQuoteCell=function(input){
+ if(input.dataset.key!=='closedRate')return eoOriginalSaveQuoteCell(input);
+ if(!input.reportValidity()){input.value=input.defaultValue;return}
+ const ids=new Set(JSON.parse(input.dataset.ids)),v=input.value;
+ if(v!==''&&(!Number.isFinite(Number(v))||Number(v)<0)){input.value=input.defaultValue;return}
+ const next={...data,outsourcing:data.outsourcing.map(r=>ids.has(r.id)?{...r,closedRate:v,contractRate:v}:r)};
+ try{localStorage.setItem('eo-v1',JSON.stringify(next));data=next;render()}catch(e){alert(e.message);input.value=input.defaultValue}
+};
 const eoOldPlanTabs=planTabs;
 planTabs=function(){return ''};
 const eoOldModuleLinks=moduleLinks;
@@ -83,7 +94,12 @@ tablePage=function(){
   const shown=rows(page).filter(r=>schemas[page].every(f=>matchesExcelFilter(r,f)));
   return eoShipSchedule(shown)+original;
  }
+ if(page!=='outsourcing')return original.replace('<button onclick="exportExcel()">','<button onclick="exportExcel(true)">'+T('Tải mẫu Excel','下载 Excel 模板','Download Excel template')+'</button> <button onclick="exportExcel()">');
  return original;
+};
+const eoOldOrderOverview=orderOverview;
+orderOverview=function(){
+ return eoOldOrderOverview().replace('<button onclick="document.querySelector(\'#uploadOrders\').click()">','<button onclick="exportExcel(true)">'+T('Tải mẫu Excel','下载 Excel 模板','Download Excel template')+'</button> <button onclick="document.querySelector(\'#uploadOrders\').click()">');
 };
 const eoOldDashboard=dashboard;
 dashboard=function(){
@@ -173,8 +189,9 @@ productionGantt=function(records){
  }
  const first=['','',...headers].map((h,i)=>'<th '+(i>1?'data-col="'+esc(keys[i-2])+'"':'')+'>'+esc(h)+(i>1?facetButton(i-2):'')+'</th>').join('');
  const sums=operations.map((op,i)=>'<span>'+outputLabels()[i]+': <b>'+counts[i].toLocaleString()+'</b></span>').join('');
+ const migrationNote=data.outputMigrationCollisions?'<p class="eo-migration-warning" role="status">'+T('Cần đối chiếu: có ','需核对：存在 ','Review legacy output: ')+data.outputMigrationCollisions+T(' ô sản lượng cũ trùng giữa các PO. Dữ liệu gốc được giữ nguyên và đã sao lưu tại trình duyệt.',' 个跨PO重复产量记录。原始数据已保留。',' overlapping legacy PO-size entries. Original records are retained in browser storage.')+'</p>':'';
  const control='<div class="eo-output-controls"><div class="eo-mode"><button class="'+(daily?'active':'')+'" onclick="outputMode=\'day\';render()">'+T('Theo ngày','按天','Daily')+'</button><button class="'+(!daily?'active':'')+'" onclick="outputMode=\'month\';render()">'+T('Theo tháng','按月','Monthly')+'</button></div><label>'+T('Ngày','日期','Date')+' <input type="date" value="'+esc(day)+'" onchange="productionDay=this.value;gantMonth=this.value.slice(0,7);render()"></label><label>'+T('Tháng','月份','Month')+' <input type="month" value="'+esc(month)+'" onchange="gantMonth=this.value;render()"></label><div class="eo-production-totals">'+sums+'</div></div>';
- return '<section class="panel" id="production-grid"><h3>'+T('Sản lượng theo nhóm đợt xuất — không nhân số lượng theo PO','按交期批次录入产量 — 不重复计算PO','Production by shipment group — no PO duplication')+'</h3>'+control+'<div class="output-scroll"><table class="mini" data-layout="output-'+outputMode+'" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="row-select"><input id="output-all" type="checkbox" onchange="outputSelection(this.checked)"></th><th>'+T('Thao tác','操作','Actions')+'</th>'+headers.map((h,i)=>'<th data-col="'+esc(keys[i])+'">'+esc(h)+facetButton(i)+'</th>').join('')+'</tr></thead><tbody>'+rowsHtml.join('')+'</tbody></table></div><div class="eo-output-footer"><button class="bulk-delete" id="output-remove" disabled onclick="removeOutputSelection()">'+T('Xóa sản lượng đã chọn','删除所选产量','Delete selected output')+'</button><span id="output-count"></span></div></section>';
+ return '<section class="panel" id="production-grid"><h3>'+T('Sản lượng theo nhóm đợt xuất — không nhân số lượng theo PO','按交期批次录入产量 — 不重复计算PO','Production by shipment group — no PO duplication')+'</h3>'+migrationNote+control+'<div class="output-scroll"><table class="mini" data-layout="output-'+outputMode+'" onchange="gridChange(event)" onpaste="gridPaste(event)" onkeydown="gridKey(event)"><thead><tr><th class="row-select"><input id="output-all" type="checkbox" onchange="outputSelection(this.checked)"></th><th>'+T('Thao tác','操作','Actions')+'</th>'+headers.map((h,i)=>'<th data-col="'+esc(keys[i])+'">'+esc(h)+facetButton(i)+'</th>').join('')+'</tr></thead><tbody>'+rowsHtml.join('')+'</tbody></table></div><div class="eo-output-footer"><button class="bulk-delete" id="output-remove" disabled onclick="removeOutputSelection()">'+T('Xóa sản lượng đã chọn','删除所选产量','Delete selected output')+'</button><span id="output-count"></span></div></section>';
 };
 removeOutputSelection=function(button){
  const boxes=button?[button.closest('tr')?.querySelector('.output-pick')].filter(Boolean):[...document.querySelectorAll('#production-grid .output-pick:checked')];
@@ -192,7 +209,8 @@ productionExport=function(template=false){
  const raw=rows('outsourcing').filter(r=>schemas.outsourcing.every(f=>matchesExcelFilter(r,f)));
  const all=eoProductionRows(raw);
  const filter=outputFilters[daily?'day':'month'];
- const headings=daily?['Ngày sản xuất','Style','MPS','Màu','Đợt xuất','SL đặt hàng','Công đoạn',...EO819.sizeKeys.map(s=>s==='XXS'?'2XS':s)]:['Tháng','Style','MPS','Màu','Đợt xuất','SL đặt hàng','Công đoạn',...days.map(d=>d.slice(-2)),'Tổng tháng'];
+ const cols=['Style','MPS',T('Màu','颜色','Color'),T('Đợt xuất','交期','Shipment date'),T('SL đặt hàng','订单量','Order qty'),T('Công đoạn','工序','Operation')];
+ const headings=daily?[T('Ngày sản xuất','生产日期','Production date'),...cols,...EO819.sizeKeys.map(s=>s==='XXS'?'2XS':s)]:[T('Tháng','月份','Month'),...cols,...days.map(d=>d.slice(-2)),T('Tổng tháng','月合计','Monthly total')];
  const columns=headings.map((heading,i)=>({k:i,l:[heading,heading,heading],t:i>=7?'number':'text'}));
  const records=all.filter(item=>{const arr=item.values;return Object.entries(filter).every(([k,allowed])=>{const pos=['date','style','mps','color','shipmentDate','qty','op',...(daily?EO819.sizeKeys:days.map(d=>d.slice(-2)).concat('total'))].indexOf(k);return pos<0||allowed.includes(String(arr[pos]??''))})}).map(item=>{
   const fields=item.values.slice();
