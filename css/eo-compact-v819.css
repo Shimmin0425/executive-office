@@ -73,3 +73,12 @@ body.eo-compact .eo-output-controls{margin:4px 0!important}
 #excelFilterPopup{box-shadow:0 14px 40px #6b69b533!important}
 #excelFilterPopup .ef-list{max-height:240px}
 @media(max-width:950px){.eo-production-totals{margin-left:0}.eo-section-heading{align-items:flex-start}}
+
+/* Keep sidebar submodules visible and clickable in every density. */
+body.eo-compact aside,body.eo-compact.nav-small aside{width:180px!important;z-index:100!important;overflow-y:auto!important;pointer-events:auto!important}
+body.eo-compact main,body.eo-compact.nav-small main{margin-left:180px!important}
+body.eo-compact .tabs,body.eo-compact.nav-small .tabs{left:180px!important}
+body.eo-compact aside nav button,body.nav-small aside nav button{font-size:11px!important;justify-content:flex-start!important;text-align:left!important;white-space:normal!important;pointer-events:auto!important;min-height:30px!important;width:100%!important}
+body.eo-compact aside nav button span{flex-shrink:0;margin-right:5px}
+body.nav-small #nav>div,body.eo-compact #nav>div{display:block!important;margin-left:8px!important}
+#nav,#nav button,#tabs button{pointer-events:auto!important;cursor:pointer}
