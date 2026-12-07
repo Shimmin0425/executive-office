@@ -100,7 +100,12 @@ tablePage=function(){
 };
 const eoOldOrderOverview=orderOverview;
 orderOverview=function(){
- return eoOldOrderOverview().replace('<button onclick="document.querySelector(\'#uploadOrders\').click()">','<button onclick="exportExcel(true)">'+T('Tải mẫu Excel','下载 Excel 模板','Download Excel template')+'</button> <button onclick="document.querySelector(\'#uploadOrders\').click()">');
+ const overview=eoOldOrderOverview();
+ const end=overview.lastIndexOf('<div class="toolbar">');
+ const detail=tablePage();
+ const start=detail.indexOf('<div class="toolbar">');
+ if(end<0||start<0)return overview;
+ return overview.slice(0,end)+'<section class="eo-order-detail"><div id="moduleSummary" hidden></div>'+detail.slice(start)+'</section>';
 };
 const eoOldDashboard=dashboard;
 dashboard=function(){
