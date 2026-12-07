@@ -75,9 +75,14 @@ const EO819 = (() => {
   return outputRows(group,op,day).reduce((n,e)=>n+Object.values(e.sizes||{}).reduce((a,b)=>a+(Number(b)||0),0),0);
  }
  function rollup(row,op){
-  const id=groupId(row),group={id},entries=outputRows(group,op);
+  const group={id:groupId(row)},entries=outputRows(group,op);
   if(entries.length)return {total:total(group,op),date:entries.map(e=>e.date).sort().at(-1)||''};
-  // Keep legacy quantities available if migration was impossible, without changing them.
+  if(Array.isArray(data.outputLedger)){
+   // A deleted migrated entry must not reappear from preserved legacy source rows.
+   if((row.dailyOutput||[]).some(e=>Object.hasOwn(e,op)))return {total:0,date:''};
+   return {total:Number(row[op+'ActualQty'])||0,date:row[op+'Actual']||''};
+  }
+  // Read legacy entries only if migration was blocked by a storage limitation.
   return {total:(row.dailyOutput||[]).reduce((n,e)=>n+(Number(e[op])||0),0),date:(row.dailyOutput||[]).filter(e=>Object.hasOwn(e,op)).map(e=>e.date).sort().at(-1)||''};
  }
  function applyBatch(batch,replace=false){
