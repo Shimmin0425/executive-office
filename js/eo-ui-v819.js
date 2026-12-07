@@ -41,7 +41,7 @@ const eoOldApplyTextSize=applyTextSize;
 applyTextSize=function(size){
  eoOldApplyTextSize(size);
  document.body.classList.toggle('eo-compact',size==='small');
- if(size==='small')document.body.classList.add('nav-small');
+
  updateLayoutLabels();
 };
 const eoOldQuoteGroups=quoteGroups;
@@ -228,6 +228,6 @@ render=function(){
  });
  const size=localStorage.getItem('eo-text-size')||'medium';
  document.body.classList.toggle('eo-compact',size==='small');
- if(size==='small')document.body.classList.add('nav-small');
+
 };
 render();
