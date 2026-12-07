@@ -83,7 +83,8 @@ function eoShipSchedule(records){
  for(const g of groups){
   const qty=g.qty.toLocaleString(),name=[g.style,g.mps,g.color,g.shipmentDate].map(x=>esc(x||'—')).join(' · ');
   const body=g.records.map(r=>'<tr><td>'+esc(r.po)+'</td><td>'+esc(r.fob||'')+'</td><td>'+esc(r.extendDate||'')+'</td><td>'+Number(r.qty||0).toLocaleString()+'</td></tr>').join('');
-  html+='<details><summary><span>'+name+'</span><b>'+qty+' · '+g.records.length+' PO</b></summary><table class="mini"><thead><tr><th>PO</th><th>'+T('FOB ban đầu','原始FOB','Original FOB')+'</th><th>'+T('Ngày gia hạn','延期日期','Extended date')+'</th><th>'+T('Số lượng','数量','Qty')+'</th></tr></thead><tbody>'+body+'</tbody></table></details>';
+  const totals=operations.map((op,i)=>outputLabels()[i]+': '+EO819.total(g,op).toLocaleString()).join(' · ');
+  html+='<details><summary><span>'+name+'<small class="eo-shipment-progress">'+esc(totals)+'</small></span><b>'+qty+' · '+g.records.length+' PO</b></summary><table class="mini"><thead><tr><th>PO</th><th>'+T('FOB ban đầu','原始FOB','Original FOB')+'</th><th>'+T('Ngày gia hạn','延期日期','Extended date')+'</th><th>'+T('Số lượng','数量','Qty')+'</th></tr></thead><tbody>'+body+'</tbody></table></details>';
  }
  return html+'</section>';
 }
@@ -110,7 +111,7 @@ dashboard=function(){
  const output=operations.map(op=>groups.reduce((n,g)=>n+EO819.total(g,op),0));
  const labels=[T('SL đặt gia công','外发订单数量','Subcontract order qty'),...outputLabels()];
  const values=[qty,...output],colors=['#dce7ff','#dceff9','#e8ddff','#def4e9'];
- const cards=values.map((v,i)=>'<div class="summary-kpi" style="border-color:'+colors[i]+'"><div><small>'+labels[i]+'</small><b>'+v.toLocaleString()+'</b><small>'+T('Lũy kế thực tế','累计实绩','Cumulative actual')+'</small></div></div>').join('');
+ const cards=values.map((v,i)=>'<div class="summary-kpi" style="border-color:'+colors[i]+'"><div><small>'+labels[i]+'</small><b>'+v.toLocaleString()+'</b><small>'+(i===0?T('Tổng kế hoạch','订单计划总量','Planned total'):(qty?(100*v/qty).toFixed(1)+'% '+T('kế hoạch','计划','of plan'):'—'))+'</small></div></div>').join('');
  return '<section class="eo-production-kpi panel"><div class="eo-section-heading"><h3>'+T('Tiến độ gia công — từ sản lượng theo ngày','外发生产进度 — 按日产量统计','Subcontract progress — daily production ledger')+'</h3><button onclick="planView=\'gantt\';go(\'outsourcing\')">'+T('Xem Gantt','查看甘特图','View Gantt')+'</button></div><div class="summary-grid">'+cards+'</div></section>'+original;
 };
 const eoOriginalValuePopup=valuePopup;
