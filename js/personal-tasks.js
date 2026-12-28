@@ -27,6 +27,23 @@
  };
  let list=[],raw=null,locked=false,mode='open',term='',sortDue=false;
  const historyStack=[];
+ const selected=new Set();
+ let layout,columns;
+ const width={name:280,deadline:155,priority:124,status:157,progress:132,factory:114,notes:265,completed:163};
+ const formatted=(r,f)=>f.t==='date'?showDate(r[f.k]):String(val(r,f));
+ function filtered(except){
+  const q=normalizedSearch(term.trim());
+  return scoped().filter(r=>(!q||normalizedSearch(fields.map(f=>formatted(r,f)).join(' ')).includes(q))&&
+   fields.every(f=>f.k===except||matchesExcelFilter(r,f)));
+ }
+ function columnFilter(event,key){
+  const f=fields.find(field=>field.k===key);
+  const map=new Map(filtered(key).filter(r=>matches(r,mode)).map(r=>[excelKey(r,f),formatted(r,f)]));
+  for(const r of list)if(filters[key]?.includes(excelKey(r,f)))map.set(excelKey(r,f),formatted(r,f));
+  valuePopup(event,key,title(f),map,filters);
+ }
+ function clearView(){filters={};term='';sortDue=false;mode='open'}
+ 
  const initial=(name='')=>({id:uid(),name,deadline:'',priority:'normal',status:'todo',progress:0,factory:factory(),notes:'',completed:''});
  function load(){
   try{
@@ -61,22 +78,21 @@
  }
  const scoped=()=>list.filter(r=>!factory()||r.factory===factory());
  function results(){
-  const today=day(),q=normalizedSearch(term.trim());
-  const records=scoped().filter(r=>matches(r,mode,today)&&(!q||normalizedSearch([r.name,r.notes,r.factory,showDate(r.deadline),val(r,fields[2]),val(r,fields[3])].join(' ')).includes(q)));
+  const today=day(),records=filtered().filter(r=>matches(r,mode,today));
   if(sortDue)records.sort((a,b)=>(a.deadline||'9999-99-99').localeCompare(b.deadline||'9999-99-99'));
   return records;
  }
  function summary(){
-  const today=day(),records=scoped();
+  const today=day(),records=filtered();
   return Object.entries(modes).map(([k,l])=>{
    const n=records.filter(r=>matches(r,k,today)).length;
-   return `<button class="pt-count pt-${k}" data-mode="${k}" aria-pressed="${k===mode}"><span>${tr(l)}</span><strong>${n}</strong></button>`;
+   return `<button class="pt-count eo-kpi pt-${k}" data-mode="${k}" aria-pressed="${k===mode}">${kpiContent(tr(l),n)}</button>`;
   }).join('');
  }
  function dashboardLinks(){
   if(locked)return '';
   const a=scoped(),today=day();
-  return ['open','late','due'].map(k=>`<button data-personal="${k}">${k==='open'?tr(pages.tasks)+' · ':''}${tr(modes[k])} <b>${a.filter(r=>matches(r,k,today)).length}</b></button>`).join('');
+  return ['open','late','due'].map(k=>`<button class="eo-kpi" data-personal="${k}">${kpiContent((k==='open'?tr(pages.tasks)+' · ':'')+tr(modes[k]),a.filter(r=>matches(r,k,today)).length)}</button>`).join('');
  }
  const labels={
   batch:L('Dán nhiều dòng','批量粘贴','Paste rows'),add:L('Thêm việc','新增任务','Add task'),
@@ -181,7 +197,8 @@
    if(new Set(known).size!==known.length)throw Error(T('Trùng tiêu đề cột','列名重复','Duplicate headers'));
    rows.shift();
   }
-  const column=anchor?.col??0;
+  const visible=anchor?.id?columns:fields;
+  const column=anchor?visible.indexOf(fields[anchor.col]):0;
   const byId=anchor?.id?new Map(list.map(r=>[r.id,r])):null;
   const view=byId?Array.from(get('pt-body').rows,r=>byId.get(r.dataset.id)).filter(Boolean):[];
   const start=view.findIndex(r=>r.id===anchor?.id);
@@ -192,7 +209,7 @@
    let label='';
    try{
     for(let i=0;i<line.length;i++){
-     const f=fields[header?indexes[i]:column+i],v=String(line[i]??'').trim();
+     const f=header?fields[indexes[i]]:visible[column+i],v=String(line[i]??'').trim();
      if(!f){if(v)throw Error(T('Cột ngoài mẫu','模板以外的列','Unexpected column')+' '+(i+1));continue}
      label=title(f);
      if(!v&&(!existing||file))continue;
@@ -208,7 +225,7 @@
   const next=[...list.map(r=>replacements.get(r.id)||r),...appended];
   if(!commit(next))return false;
   if(appended.length){
-   term='';sortDue=false;
+   filters={};term='';sortDue=false;
    if(!appended.every(r=>matches(r,mode)))mode='all';
    if(factory()&&appended.some(r=>r.factory!==factory()))get('factory').value='';
   }
@@ -234,9 +251,9 @@
  }
  function tableRow(r){
   const line=document.createElement('tr');
-  line.innerHTML=`<td class="pt-check"><input type="checkbox" data-toggle></td>`+
-   fields.map((f,i)=>`<td class="pt-c-${f.k}">${input(r,f,i)}</td>`).join('')+
-   `<td><button data-remove title="${tr(labels.remove)}" aria-label="${tr(labels.remove)}">${trashIcon()}</button></td>`;
+  line.innerHTML=`<td class="row-select"></td><td class="eo-actions"></td>
+   <td class="pt-check"><input type="checkbox" data-toggle></td>`+
+   columns.map(f=>`<td class="pt-c-${f.k}" ${gridCellAttrs(f.k,layout)}>${input(r,f,fields.indexOf(f))}</td>`).join('');
   paintRow(line,r);
   return line;
  }
@@ -247,7 +264,14 @@
   box.checked=!open(r);box.disabled=!r.id;
   box.title=tr(open(r)?labels.toggle:labels.reopen);
   box.setAttribute('aria-label',box.title+' '+r.name);
-  line.querySelector('[data-remove]').disabled=!r.id;
+  if(r.id&&!line.querySelector('[data-pick]')){
+   const select=document.createElement('input');
+   select.type='checkbox';select.dataset.pick='';select.dataset.id=r.id;
+   select.setAttribute('aria-label',T('Chọn hàng','选择行','Select row'));
+   line.querySelector('.row-select').append(select);
+   line.querySelector('.eo-actions').innerHTML=rowActions();
+  }
+  line.classList.toggle('row-selected',selected.has(r.id));
   line.querySelector('.pt-date').textContent=showDate(r.completed);
   for(const el of line.querySelectorAll('[data-field]')){
    const k=el.dataset.field,v=r[k]??'';
@@ -260,32 +284,46 @@
  function panel(){
   if(locked)return '<div class="panel">'+T('Không đọc được việc cá nhân. Dữ liệu cũ được giữ nguyên.','无法读取个人任务，已保留原数据。','Could not read your list. Existing data is unchanged.')+'</div>';
   const button=(k,cls='')=>`<button id="pt-${k}" class="${cls}">${k==='add'?'＋ ':''}${tr(labels[k])}</button>`;
-  const widths=[40,298,142,116,149,104,98,265,146,42];
+  layout=gridLayout('tasks',fields,innerWidth<750?[]:['name']);
+  columns=gridFields(fields,layout);
+  const del=T('Xóa các hàng đã chọn','删除所选行','Delete selected rows');
   const search=T('Tìm công việc, ghi chú…','搜索工作事项、备注…','Search tasks or notes…');
   return `<section id="personal-tasks">
-   <div id="pt-counts">${summary()}</div>
+   <div id="pt-counts" class="eo-indicators">${summary()}</div>
    <div class="pt-tools">
     ${button('add','primary')}${button('batch')}
     <input type="search" id="pt-search" placeholder="${search}" aria-label="${search}" value="${esc(term)}">
     <button id="pt-sort" aria-pressed="${sortDue}">${sortDue?T('Theo thứ tự nhập','按录入顺序','Entry order'):T('Hạn gần nhất ↑','截止日期 ↑','Earliest due ↑')}</button>
+    <button id="pt-reset">${T('Bỏ lọc','清除筛选','Reset')}${Object.keys(filters).length?' ('+Object.keys(filters).length+')':''}</button>
     ${button('undo')}${button('template')}${button('import')}${button('export')}
+    <button id="pt-delete" class="bulk-delete" title="${del}" aria-label="${del}" disabled>${trashIcon()}<span id="pt-selected"></span></button>
     <input id="pt-file" type="file" hidden accept=".xlsx">
    </div>
    <div class="pt-info"><b id="pt-total"></b><span>${T('Dán bảng Excel vào dòng trống. Tab sang phải, Enter xuống dòng.','可将 Excel 表格粘贴至空白行。Tab 向右，Enter 向下。','Paste Excel cells into a blank row. Tab moves right, Enter moves down.')}</span>
    <span role="status" id="pt-message"></span></div>
-   <div id="pt-grid"><table style="width:${widths.reduce((a,b)=>a+b)}px">
-    <colgroup>${widths.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
-    <thead><tr><th class="pt-check" title="${tr(labels.toggle)}">✓</th>${fields.map(f=>`<th class="pt-c-${f.k}">${title(f)}</th>`).join('')}<th></th></tr></thead>
+   ${gridWarning()}
+   <div id="pt-grid" class="eo-grid"><table>
+    <thead><tr><th class="row-select" data-width="36"><input id="pt-all" type="checkbox" aria-label="${T('Chọn tất cả hàng hiển thị','全选可见行','Select all visible rows')}"></th>
+    <th class="eo-actions" data-width="76">${T('Thao tác','操作','Actions')}</th>
+    <th class="pt-check" data-width="54" title="${tr(labels.toggle)}">${T('Xong','完成','Done')}</th>
+    ${columns.map(f=>gridHeader(f,layout,width[f.k],'pt-c-'+f.k)).join('')}</tr></thead>
     <tbody id="pt-body"></tbody>
    </table></div>
    <div class="pt-foot">${T('Tự lưu trên trình duyệt này. Xuất Excel để sao lưu tất cả công việc.','自动保存在此浏览器中。导出 Excel 可备份所有任务。','Saved in this browser. Export to Excel to back up all tasks.')}</div>
   </section>`;
  }
+ function sync(){
+  const boxes=Array.from(get('pt-body').querySelectorAll('[data-pick]'));
+  const n=syncSelection(boxes,selected,get('pt-all'));
+  get('pt-delete').disabled=!n;
+  get('pt-selected').textContent=n?' ('+n+')':'';
+ }
  function refresh(){
+  sync();
   const n=get('pt-body').querySelectorAll('tr:not(.pt-blank)').length;
-  const today=day(),records=scoped();
+  const today=day(),records=filtered();
   for(const btn of get('pt-counts').children){
-   btn.querySelector('strong').textContent=records.filter(r=>matches(r,btn.dataset.mode,today)).length;
+   btn.querySelector('.eo-number').textContent=records.filter(r=>matches(r,btn.dataset.mode,today)).length;
   }
   get('pt-total').textContent=tr(modes[mode])+' ('+n+')';
   get('pt-undo').disabled=!historyStack.length;
@@ -321,8 +359,8 @@
   if(!commit(id?list.map(r=>r===old?next:r):[...list,next]))return false;
   if(!id){
    get('pt-body').append(tableRow(emptyRow()));
-   if(!matches(next,mode)||term||sortDue){
-    mode='open';term='';sortDue=false;render();focusCell(next.id,0);return true;
+   if(!matches(next,mode)||term||sortDue||Object.keys(filters).length){
+    clearView();render();focusCell(next.id,0);return true;
    }
   }
   paintRow(row,next);
@@ -346,24 +384,65 @@
   };
   m.showModal();area.focus();
  }
+ function editor(r){
+  const modal=get('modal');
+  modal.innerHTML=`<form id="pt-editor"><h2>${editDetailsLabel()}</h2>
+   <div class="fields">${fields.map((f,i)=>`<label class="${f.t==='long'?'wide':''}">${title(f)}
+   ${f.k==='completed'?`<output>${showDate(r.completed)||'—'}</output>`:input(r,f,i)}</label>`).join('')}</div>
+   <p role="alert"></p><footer><button type="button">${T('Hủy','取消','Cancel')}</button>
+   <button class="primary">${T('Lưu lại','保存','Save')}</button></footer></form>`;
+  const form=get('pt-editor');
+  form.querySelector('button').onclick=()=>modal.close();
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const patch={};
+   let el;
+   try{
+    for(const field of form.querySelectorAll('[data-field]')){
+     el=field;
+     const f=fields[+field.dataset.col],v=parseValue(f,field.value);
+     if(v!==r[f.k])patch[f.k]=v;
+    }
+    el=null;
+    const next=update(r,patch);
+    if(commit(list.map(x=>x.id===r.id?next:x))){modal.close();draw();message(T('Đã lưu','已保存','Saved'))}
+   }catch(err){
+    form.querySelector('[role=alert]').textContent=(el?title(fields[+el.dataset.col])+' · ':'')+err.message;
+    el?.focus();
+   }
+  };
+  modal.showModal();
+ }
  function bind(){
   if(locked)return;
   get('subtitle').textContent=T('Theo dõi công việc cá nhân và thời hạn','跟进个人任务和截止日期','Personal tasks and deadlines');
   const body=get('pt-body');
   draw();
+  bindGrid(get('pt-grid'),layout,columnFilter);
+  get('pt-reset').onclick=()=>{clearView();render()};
+  get('pt-all').onchange=e=>{
+   selected.clear();
+   if(e.target.checked)for(const b of body.querySelectorAll('[data-pick]'))selected.add(b.dataset.id);
+   sync();
+  };
+  get('pt-delete').onclick=()=>{
+   sync();
+   const n=selected.size;
+   if(n&&confirm(T('Xóa '+n+' việc đã chọn?','删除已选的 '+n+' 个任务？','Delete '+n+' selected tasks?'))&&commit(list.filter(r=>!selected.has(r.id))))draw();
+  };
   get('pt-counts').onclick=e=>{
    const btn=e.target.closest('[data-mode]');if(!btn)return;
    mode=btn.dataset.mode;term='';render();
   };
   get('pt-add').onclick=()=>{
-   if(mode!=='open'||term||sortDue){mode='open';term='';sortDue=false;render()}
+   if(mode!=='open'||term||sortDue||Object.keys(filters).length){clearView();render()}
    focusCell('',0);
   };
   get('pt-batch').onclick=batchDialog;
   get('pt-sort').onclick=()=>{sortDue=!sortDue;render()};
   get('pt-search').oninput=e=>{term=e.target.value;draw();get('pt-grid').scrollTop=0};
   get('pt-undo').onclick=()=>{
-   if(historyStack.length&&commit(historyStack.at(-1),true)){mode='all';term='';render();message(T('Đã hoàn tác','已撤销','Undone'))}
+   if(historyStack.length&&commit(historyStack.at(-1),true)){clearView();mode='all';render();message(T('Đã hoàn tác','已撤销','Undone'))}
   };
   get('pt-template').onclick=()=>downloadExcel('My-tasks-template',fields,[]);
   get('pt-export').onclick=()=>downloadExcel('My-tasks',fields,list);
@@ -377,13 +456,18 @@
    }catch(err){alert(err.message)}
   };
   body.onclick=e=>{
-   const btn=e.target.closest('[data-remove]');
+   const btn=e.target.closest('[data-remove],[data-edit]');
    if(!btn)return;
    const id=btn.closest('tr').dataset.id,r=list.find(x=>x.id===id);
+   if(r&&btn.hasAttribute('data-edit'))return editor(r);
    if(r&&confirm(tr(labels.remove)+' “'+r.name+'”?')&&commit(list.filter(x=>x!==r)))draw();
   };
   body.onchange=e=>{
    const el=e.target,row=el.closest('tr'),r=list.find(x=>x.id===row.dataset.id);
+   if(el.matches('[data-pick]')){
+    if(el.checked)selected.add(row.dataset.id);else selected.delete(row.dataset.id);
+    sync();return;
+   }
    if(el.matches('[data-toggle]')){
     if(!r)return;
     const patch=open(r)?{status:'done'}:{status:r.priorStatus||'todo',progress:r.priorProgress??0};
@@ -397,7 +481,7 @@
    if(!changeCell(el))return;
    if(body.isConnected){
     const current=list.find(x=>x.id===row.dataset.id);
-    if(current&&(!matches(current,mode)||(factory()&&current.factory!==factory())))draw();
+    if(current&&!results().includes(current))draw();
    }
   };
   body.onkeydown=e=>{
@@ -414,8 +498,10 @@
    e.preventDefault();
    let y=el.closest('tr').sectionRowIndex,x=+el.dataset.col;
    if(e.key==='Tab'){
-    x+=e.shiftKey?-1:1;
-    if(x>6){x=0;y++}else if(x<0){x=6;y--}
+    const editable=columns.filter(f=>f.k!=='completed');
+    let index=editable.indexOf(fields[x])+(e.shiftKey?-1:1);
+    if(index>=editable.length){index=0;y++}else if(index<0){index=editable.length-1;y--}
+    x=fields.indexOf(editable[index]);
    }else y+=e.shiftKey||e.key==='ArrowUp'?-1:1;
    const oldRow=el.closest('tr'),before=oldRow.sectionRowIndex;
    el.blur();
@@ -438,7 +524,7 @@
      else el.value=parseValue(fields[+el.dataset.col],rows[0][0]);
      if(changeCell(el)&&body.isConnected){
       const current=list.find(r=>r.id===el.closest('tr').dataset.id);
-      if(current&&(!matches(current,mode)||(factory()&&current.factory!==factory())))draw();
+      if(current&&!results().includes(current))draw();
      }
     }else applyRows(rows,{id:el.closest('tr').dataset.id,col:+el.dataset.col});
    }catch(err){alert(err.message)}
@@ -448,6 +534,7 @@
  tablePage=function(){return page==='tasks'?panel():oldTable()};
  followPanel=function(){return oldFollow()+dashboardLinks()};
  render=function(){
+  if(page!=='tasks')selected.clear();
   oldRender();
   if(page==='tasks'){
    if(!location.hash)history.replaceState(null,'','#my-tasks');

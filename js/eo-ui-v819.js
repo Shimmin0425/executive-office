@@ -9,10 +9,10 @@
 })();
 const eoOldModuleLinks=moduleLinks;
 moduleLinks=function(){
- return '<div class="cards">'+Object.keys(schemas).filter(k=>k!=='tasks').map(k=>'<button class="card" onclick="go(\''+k+'\')">'+tr(pages[k])+'<b>'+rows(k).length+'</b></button>').join('')+'</div>';
+ return '<div class="cards eo-indicators eo-links">'+Object.keys(schemas).filter(k=>k!=='tasks').map(k=>'<button class="card eo-kpi" onclick="go(\''+k+'\')">'+kpiContent(tr(pages[k]),rows(k).length)+'</button>').join('')+'</div>';
 };
 followPanel=function(){
- return [['issues','reminder',T('Sự cố đến ngày nhắc','到期提醒','Issues due for reminder')],['projects','project',T('Dự án chưa hoàn thành','未完成项目','Open projects')]].map(([k,mode,title])=>'<button onclick="drill(\''+k+'\',\''+mode+'\')">'+title+' <b>'+rows(k).filter(followRules[mode]).length+'</b></button>').join('');
+ return [['issues','reminder',T('Sự cố đến ngày nhắc','到期提醒','Issues due for reminder')],['projects','project',T('Dự án chưa hoàn thành','未完成项目','Open projects')]].map(([k,mode,title])=>'<button class="eo-kpi" onclick="drill(\''+k+'\',\''+mode+'\')">'+kpiContent(title,rows(k).filter(followRules[mode]).length)+'</button>').join('');
 };
 const eoOldApplyTextSize=applyTextSize;
 applyTextSize=function(size){

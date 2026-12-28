@@ -1,16 +1,6 @@
 body aside {overflow-y:auto}
 #rollout {--ink:#384879; --line:#dce4f4; --row:29px; color:var(--ink);font-size:calc(12px * var(--text-scale,1))}
-.ro-stats,.ro-tools,.ro-views,.ro-info,.ro-stats button div,.ro-stats button strong {display:flex;align-items:center;gap:7px}
-.ro-stats {overflow-x:auto;padding:1px 0 4px}
-.ro-stats button {flex:1; padding:9px 11px; border-radius:12px; background:linear-gradient(110deg,#fff,#f0f6ff);border:1px solid #dce4f6; text-align:left}
-.ro-stats button:nth-child(even){background:linear-gradient(110deg,#fff,#f4efff)}
-.ro-stats button[aria-pressed=true],.ro-stats button:hover {border-color:#8f86dd;box-shadow:inset 0 0 0 1px #a09fea}
-.ro-stats button strong {justify-content:space-between;font-size:1.18em; color:#4a50a1;margin-bottom:6px}
-.ro-stats button small {font-size:11px;font-weight:400;color:#626d90}
-.ro-stats button div {justify-content:space-between;white-space:nowrap;font-size:11px;color:#536184}
-.ro-stats b {display:block;font-size:16px;margin-top:3px;color:#217292}
-.ro-stats span:nth-child(2) b {color:#a5692b}
-.ro-stats span:nth-child(3) b {color:#16806e}
+.ro-tools,.ro-views,.ro-info {display:flex;align-items:center;gap:7px}
 .ro-tools,.ro-info {flex-wrap:wrap;margin:6px 0}
 .ro-tools button,.ro-tools input {padding:7px 10px;white-space:nowrap;min-height:32px}
 .ro-tools input[type=search] {flex:1;min-width:155px}
@@ -68,7 +58,7 @@ body.eo-compact #ro-grid {max-height:calc(100dvh - 250px)}
 body.eo-compact #ro-grid td {padding:2px 4px!important}
 body.eo-compact .ro-stats button {padding:5px 8px}
 @media(max-width:1100px){
- .ro-stats button{min-width:185px}
+ 
  #ro-grid {max-height:58dvh}
 }
 @media(max-width:760px){

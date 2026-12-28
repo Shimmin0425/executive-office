@@ -73,15 +73,15 @@
   const stats=sites.map(site=>{
    const live=count(site,'U','live'),trial=count(site,'U','trial'),done=count(site,'T','trained');
    const n=records.filter(r=>r[site+'U']||r[site+'T']).length;
-   const stat=(label,v)=>'<span>'+label+' <b>'+(n?v:'–')+'</b></span>';
-   return `<button data-site="${site}" aria-pressed="${site===currentSite()}">
-    <strong>${site}<small>${n?'':T('Chưa có dữ liệu','暂无数据','No data')}</small></strong>
-    <div>${stat(T('Đã đào tạo','已培训','Trained'),done)}${stat(T('Chạy thử','试运行','Trial'),trial)}${stat(T('Đang dùng','已使用','In use'),live)}</div></button>`;
+   const stat=(label,v)=>`<span>${label} <b>${n?v:'–'}</b></span>`;
+   return `<button class="eo-kpi" data-site="${site}" aria-pressed="${site===currentSite()}">
+    <span class="eo-site-count" title="${T('Số chức năng đã cập nhật','已更新功能数','Functions with updates')}">${kpiContent(site,n)}</span>
+    <span class="eo-site-detail">${n?stat(T('Đã đào tạo','已培训','Trained'),done)+stat(T('Chạy thử','试运行','Trial'),trial)+stat(T('Đang dùng','已使用','In use'),live):T('Chưa có dữ liệu','暂无数据','No data')}</span></button>`;
   }).join('');
   const views={all:T('Tất cả cột','全部列','All columns'),usage:T('Nhà máy','工厂','Factories'),dates:T('Tiến độ','进度','Milestones')};
   const btn=(id,title,cls='')=>`<button id="ro-${id}" class="${cls}">${title}</button>`;
   return `<section id="rollout">
-   <div class="ro-stats">${stats}</div>
+   <div class="ro-stats eo-indicators">${stats}</div>
    <div class="ro-tools">
     <div class="ro-views">${Object.entries(views).map(([k,l])=>`<button data-view="${k}" aria-pressed="${k===mode}">${l}</button>`).join('')}</div>
     <input type="search" id="ro-search" placeholder="${T('Tìm chức năng, bộ phận…','搜索功能、部门…','Search functions, departments…')}" value="${esc(quickQuery)}">
@@ -135,11 +135,7 @@
   state.order=state.order.filter(k=>k!==from);
   state.order.splice(state.order.indexOf(to)+Number(after),0,from);
  }
- function persistLayout(){
-  sheetLayouts.rollout=layout;
-  try{localStorage.setItem('eo-sheet-layouts',JSON.stringify(sheetLayouts))}
-  catch(e){alert(T('Không lưu được bố cục','无法保存布局','Could not save layout')+' – '+e.message)}
- }
+ function persistLayout(){saveLayout('rollout',layout)}
  const freezeText=()=>T('Ghim / bỏ ghim','冻结 / 取消冻结','Freeze / unfreeze');
  const moveText=()=>T('Kéo để di chuyển cột','拖动调整列顺序','Drag to reorder');
  const sizeText=()=>T('Kéo để đổi độ rộng. Nhấp đúp để đặt lại.','拖动调整列宽，双击恢复默认值。','Drag to resize. Double-click to reset.');
@@ -312,7 +308,8 @@
    let html=esc(v);
    if(f.options)html=select(f,v);
    else if(f.t==='check')html=`<input aria-label="SOP" type="checkbox" data-field="sop" ${r.sop?'checked':''}>`;
-   else if(f.k==='fn')html=`<button data-edit title="${editDetailsLabel()} · ${esc(v)}" aria-label="${editDetailsLabel()} · ${esc(v)}">${pencilIcon()}<span>${esc(v)}</span></button>`;
+   else if(f.k==='fn')html=`<div class="eo-fn"><button data-edit title="${editDetailsLabel()} · ${esc(v)}" aria-label="${editDetailsLabel()} · ${esc(v)}">${pencilIcon()}<span>${esc(v)}</span></button>
+    <button data-remove title="${T('Xóa','删除','Delete')}" aria-label="${T('Xóa','删除','Delete')} · ${esc(v)}">${trashIcon()}</button></div>`;
    else if(f.k==='notes'&&v)html=`<span class="${v==='未开发'?'waiting':v==='在测试功能'?'trial':'note'}">${esc(v)}</span>`;
    return `<td ${styles[i]} title="${esc(display(r,f))}">${html}</td>`;
   }
@@ -510,7 +507,12 @@
   };
   master.onchange=()=>{selected.clear();if(master.checked)for(const p of picks)selected.add(p.closest('tr').dataset.id);sync()};
   const rowOf=el=>all().find(r=>r.id===el.closest('tr').dataset.id);
-  grid.onclick=e=>{if(e.target.closest('[data-edit]'))editor(rowOf(e.target))};
+  grid.onclick=e=>{
+   if(e.target.closest('[data-edit]'))return editor(rowOf(e.target));
+   if(!e.target.closest('[data-remove]'))return;
+   const r=rowOf(e.target);
+   if(r&&confirm(T('Xóa chức năng ở tất cả nhà máy','删除所有工厂的此功能','Delete this function for all factories')+' “'+r.fn+'”?')&&saveRows(all().filter(x=>x.id!==r.id)))render();
+  };
   grid.onchange=e=>{
    const el=e.target;
    if(el===master)return;
