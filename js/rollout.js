@@ -92,8 +92,9 @@
     ${btn('delete',trashIcon(),'danger')}
    </div>
    <div class="ro-info"><b>${records.length} / ${all().length} ${T('chức năng','项功能','functions')}</b>
-   <span>${T('Chọn tên chức năng để sửa chi tiết.','点击功能名称编辑详情。','Select a function to edit its details.')}</span>
+   <span>${T('Chọn bút hoặc tên chức năng để chỉnh sửa.','点击铅笔或功能名称编辑详情。','Select the pencil or function name to edit.')}</span>
    <span class="ro-hint">${T('Kéo tên cột để di chuyển, kéo mép phải để đổi độ rộng.','拖动列名调整顺序，拖动右边缘调整列宽。','Drag headers to move columns or right edges to resize.')}</span>
+   <span id="ro-overflow" hidden>${T('Một số cột ghim chưa đủ chỗ. Thu hẹp cột hoặc mở rộng bảng.','部分冻结列超出可用宽度，请缩小列宽或扩大表格。','Some frozen columns do not fit. Narrow the columns or widen the table.')}</span>
    <span id="ro-picked"></span>
    ${btn('columns',layoutText())}</div>
    ${records.length?grid(records):`<div class="ro-empty"><h3>${all().length?T('Không có kết quả','无匹配项','No matching functions'):T('Chưa có chức năng nào','暂无功能','No functions yet')}</h3>
@@ -202,9 +203,14 @@
   const table=grid.querySelector('table');
   const cols=[...table.querySelectorAll('col[data-key]')];
   const headers=cols.map(c=>table.querySelector('[data-col="'+c.dataset.key+'"]'));
+  const pinnedCells=new Map(cols.filter(c=>isPinned(c.dataset.key)).map(c=>{
+   const k=c.dataset.key;
+   return [k,table.querySelectorAll('.ro-pin.ro-'+k)];
+  }));
   function measure(){
    // Keep room to scroll to the remaining columns on narrow screens.
    const limit=grid.clientWidth-110;
+   let overflow=false;
    let total=38,groupEnd=0;
    for(const col of cols){
     const k=col.dataset.key,w=widthOf(k);
@@ -216,11 +222,15 @@
       groupEnd=total+w+widthOf(next);
      }
      const fits=Math.max(groupEnd,total+w)<=limit;
+     // Overflow columns must scroll below the frozen region, including both header rows.
+     if(!fits)overflow=true;
+     for(const cell of pinnedCells.get(k))cell.classList.toggle('ro-unfixed',!fits);
      table.style.setProperty('--ro-left-'+k,fits?total+'px':'auto');
     }
     total+=w;
    }
    table.style.width=total+'px';
+   get('ro-overflow').hidden=!overflow;
   }
   measure();
   columnObserver=new ResizeObserver(measure);
@@ -302,7 +312,7 @@
    let html=esc(v);
    if(f.options)html=select(f,v);
    else if(f.t==='check')html=`<input aria-label="SOP" type="checkbox" data-field="sop" ${r.sop?'checked':''}>`;
-   else if(f.k==='fn')html=`<button data-edit title="${esc(v)}">${esc(v)}</button>`;
+   else if(f.k==='fn')html=`<button data-edit title="${editDetailsLabel()} · ${esc(v)}" aria-label="${editDetailsLabel()} · ${esc(v)}">${pencilIcon()}<span>${esc(v)}</span></button>`;
    else if(f.k==='notes'&&v)html=`<span class="${v==='未开发'?'waiting':v==='在测试功能'?'trial':'note'}">${esc(v)}</span>`;
    return `<td ${styles[i]} title="${esc(display(r,f))}">${html}</td>`;
   }

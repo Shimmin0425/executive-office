@@ -27,15 +27,25 @@ body aside {overflow-y:auto}
 .ro-empty p {margin:10px 0 18px}
 #ro-grid {overflow:auto;max-height:calc(100dvh - 298px);min-height:100px;border:1px solid var(--line);border-radius:10px;background:white;isolation:isolate;scrollbar-color:#b2bde3 #f1f5ff}
 #ro-grid th,#ro-grid td {padding:4px 6px!important;height:var(--row);text-align:center;border-color:var(--line)}
-#ro-grid thead {position:sticky;top:0;z-index:4}
+/* Freeze both header rows as one unit. Inside it the frozen labels must
+   paint above scrolling labels, including the merged factory headings. */
+#ro-grid thead {position:sticky;top:0;z-index:4;isolation:isolate}
+#ro-grid thead th {z-index:1}
+#ro-grid thead th.ro-pin {z-index:3}
 #ro-grid th {position:relative;background:#e1eaff;color:#354a85;padding:0!important}
 #ro-grid .ro-pin {position:sticky;z-index:2}
+#ro-grid td.ro-unfixed {position:static;z-index:auto}
+#ro-grid thead th.ro-unfixed {position:relative;z-index:1}
+#ro-overflow {color:#895420}
+.ro-info:has(#ro-overflow:not([hidden])) .ro-hint {display:none}
 #ro-grid .ro-pick {left:0}
 #ro-grid .ro-start {border-left:1px solid #adbee8}
 #ro-grid input[type=checkbox],#ro-form input[type=checkbox] {width:14px;height:14px;vertical-align:middle;margin:0;accent-color:#6366c4}
 #ro-grid td.ro-description {text-align:left;white-space:normal;line-height:1.45!important;overflow-wrap:anywhere}
-#ro-grid [data-edit] {padding:1px 0;border:none;background:transparent;color:#4047a8;font-weight:600;white-space:normal;overflow-wrap:anywhere}
-#ro-grid [data-edit]:hover {text-decoration:underline}
+#ro-grid [data-edit] {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;gap:5px;max-width:100%;padding:1px 0;border:none;background:transparent;color:#4047a8;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#ro-grid td [data-edit] span {color:inherit;padding:0;min-width:0}
+#ro-grid [data-edit] .eo-pencil {width:14px;height:14px;flex:none;color:#635dbe;pointer-events:none}
+#ro-grid [data-edit]:hover span {text-decoration:underline}
 #ro-grid select,#ro-grid td span {border:0;background-color:transparent;border-radius:7px;padding:3px 5px;cursor:pointer;color:#6a779a}
 #ro-grid select {width:100%;font-size:inherit}
 #ro-grid .trained,#ro-grid .live {background-color:#d1f0fa;color:#175f79}
