@@ -28,15 +28,10 @@ body aside {overflow-y:auto}
 #ro-grid {overflow:auto;max-height:calc(100dvh - 298px);min-height:100px;border:1px solid var(--line);border-radius:10px;background:white;isolation:isolate;scrollbar-color:#b2bde3 #f1f5ff}
 #ro-grid th,#ro-grid td {padding:4px 6px!important;height:var(--row);text-align:center;border-color:var(--line)}
 #ro-grid thead {position:sticky;top:0;z-index:4}
-#ro-grid th {position:static;background:#e1eaff;color:#354a85;padding:0!important}
+#ro-grid th {position:relative;background:#e1eaff;color:#354a85;padding:0!important}
 #ro-grid .ro-pin {position:sticky;z-index:2}
 #ro-grid .ro-pick {left:0}
-#ro-grid .ro-fn {box-shadow:2px 0 4px -2px #7588ad88}
-#ro-grid .ro-site {background:#d4dffc;letter-spacing:.5px}
 #ro-grid .ro-start {border-left:1px solid #adbee8}
-#ro-grid th button {width:100%;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:5px 7px!important;background:none;border:0;color:inherit;font-weight:600;white-space:normal;font-size:inherit;margin:0!important}
-#ro-grid th button span {color:#687bb0}
-#ro-grid th button.filtered,#ro-grid th button:hover {background:#c5ceff}
 #ro-grid input[type=checkbox],#ro-form input[type=checkbox] {width:14px;height:14px;vertical-align:middle;margin:0;accent-color:#6366c4}
 #ro-grid td.ro-description {text-align:left;white-space:normal;line-height:1.45!important;overflow-wrap:anywhere}
 #ro-grid [data-edit] {padding:1px 0;border:none;background:transparent;color:#4047a8;font-weight:600;white-space:normal;overflow-wrap:anywhere}
@@ -63,8 +58,6 @@ body.eo-compact #ro-grid {max-height:calc(100dvh - 250px)}
 body.eo-compact #ro-grid td {padding:2px 4px!important}
 body.eo-compact .ro-stats button {padding:5px 8px}
 @media(max-width:1100px){
- #ro-grid .ro-pin:not(.ro-fn){position:static}
- #ro-grid .ro-fn{left:0!important}
  .ro-stats button{min-width:185px}
  #ro-grid {max-height:58dvh}
 }
@@ -76,7 +69,6 @@ body.eo-compact .ro-stats button {padding:5px 8px}
  body:has(#rollout) nav{display:flex;overflow:auto}
  body:has(#rollout) nav button{width:auto;flex:none;font-size:12px!important;white-space:nowrap;padding:6px}
  body:has(#rollout) .tabs{left:0!important}
- #ro-grid .ro-fn{position:static}
  .ro-tools button{padding:5px 7px}
 }
 #ro-grid td.ro-description{white-space:nowrap;line-height:1.3!important}
@@ -86,6 +78,44 @@ body.eo-compact .ro-stats button {padding:5px 8px}
  body:has(#rollout) header .profile{display:none!important}
  body:has(#rollout) header>div:last-child{max-width:100%;display:flex;gap:5px;flex-wrap:wrap}
  body:has(#rollout) header select{font-size:11px;max-width:40%;padding:6px}
- #ro-grid .ro-fn{position:sticky}
  #ro-grid .ro-fn button{font-size:11px}
 }
+/* Keep leaf controls available when a factory pair is split or reordered. */
+#ro-columns {margin-left:auto;padding:4px 10px;font-weight:600;color:#4c53a9}
+#ro-grid table {table-layout:fixed;border-spacing:0;min-width:0}
+#ro-grid .ro-divider {box-shadow:2px 0 4px -2px #7588ad88;border-right:2px solid #a6b9e9}
+#ro-grid .ro-site {background:#d4dffc;letter-spacing:.5px;padding:5px 0}
+#ro-grid th[data-col] {touch-action:pan-y;cursor:grab;user-select:none;top:auto}
+#ro-grid .ro-header {display:flex;align-items:center;gap:1px;padding:3px 7px 3px 2px}
+#ro-grid .ro-drag {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:4px 0}
+#ro-grid .ro-header button {padding:0!important;margin:0!important;width:18px;flex:none;border:none;height:23px;line-height:1;display:grid;place-items:center;border-radius:5px;background:transparent;color:#586eaa}
+#ro-grid .ro-header .pin[aria-pressed=true] {color:#5259bd}
+#ro-grid .ro-header button:hover,#ro-grid .ro-header .filtered {background:#c0cffb;color:#263d8b}
+#ro-grid th .resize {z-index:1;width:7px;touch-action:none}
+#ro-grid th .resize:after {content:'';position:absolute;right:1px;top:18%;bottom:18%;border-right:2px solid #bccbec}
+#ro-grid th .resize:hover:after,#ro-grid th .resize:active:after {border-color:#6174db}
+#ro-grid th.ro-moving {cursor:grabbing;background:#c2d4fb}
+#ro-grid th.ro-before {box-shadow:inset 4px 0 #645ad6}
+#ro-grid th.ro-after {box-shadow:inset -4px 0 #645ad6}
+dialog:has(#ro-column-form){width:min(550px,96vw);max-width:96vw;padding:18px}
+#ro-column-form {font-size:13px;color:#384879}
+#ro-column-form h2 {font-size:18px}
+#ro-column-form p {margin:8px 0 14px;line-height:1.45}
+#ro-list {overflow:auto;max-height:54dvh;overscroll-behavior:contain}
+.ro-column-line {display:grid;grid-template-columns:48px minmax(0,1fr) 104px 84px;gap:5px;align-items:center;padding:4px 6px;border-bottom:1px solid #e4e9fa}
+.ro-column-line.ro-frozen {background:#f2f5ff}
+.ro-column-line.ro-frozen:has(+ :not(.ro-frozen)) {border-bottom:2px solid #a6b9e9}
+.ro-column-heading {font-weight:600;background:#e1eaff;color:#354a85;padding-block:9px;border-radius:7px 7px 0 0}
+.ro-column-line :is(span:first-child,span:nth-child(3),span:last-child,div){text-align:center}
+.ro-column-line input {margin:auto;accent-color:#6465c6;padding:5px}
+.ro-column-line input[type=number] {width:86%;text-align:center}
+.ro-column-line button {padding:3px;width:33px;font-size:16px;margin:1px}
+.ro-column-line button:disabled {opacity:.3}
+#ro-column-form footer {display:flex;gap:6px;margin-top:12px}
+#ro-column-form button[data-default] {margin-right:auto}
+#ro-column-form .primary {background:#6264bb}
+@media(max-width:500px){
+ dialog:has(#ro-column-form){padding:10px}
+ .ro-column-line{grid-template-columns:34px minmax(0,1fr) 69px 72px;gap:2px;padding-inline:2px;font-size:12px}
+}
+@media(max-width:1200px){.ro-hint{display:none}}

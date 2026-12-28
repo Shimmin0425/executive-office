@@ -93,7 +93,9 @@
    </div>
    <div class="ro-info"><b>${records.length} / ${all().length} ${T('chức năng','项功能','functions')}</b>
    <span>${T('Chọn tên chức năng để sửa chi tiết.','点击功能名称编辑详情。','Select a function to edit its details.')}</span>
-   <span id="ro-picked"></span></div>
+   <span class="ro-hint">${T('Kéo tên cột để di chuyển, kéo mép phải để đổi độ rộng.','拖动列名调整顺序，拖动右边缘调整列宽。','Drag headers to move columns or right edges to resize.')}</span>
+   <span id="ro-picked"></span>
+   ${btn('columns',layoutText())}</div>
    ${records.length?grid(records):`<div class="ro-empty"><h3>${all().length?T('Không có kết quả','无匹配项','No matching functions'):T('Chưa có chức năng nào','暂无功能','No functions yet')}</h3>
     <p>${all().length?T('Thử bỏ bộ lọc hoặc đổi từ khóa.','请清除筛选或更改关键词。','Clear filters or change your search.'):T('Nhập bảng Excel hoặc thêm chức năng để theo dõi đào tạo và sử dụng tại 5 nhà máy.','导入 Excel 或新增功能，跟进五家工厂的培训与使用情况。','Import Excel or add a function to track training and usage at five factories.')}</p>
     ${all().length?'':btn('template',T('Tải mẫu Excel','下载 Excel 模板','Download Excel template'))}</div>`}
@@ -103,18 +105,198 @@
   return `<select data-field="${f.k}" class="${esc(v)}" aria-label="${name(f)}"><option value="">—</option>`+
    Object.entries(f.options).map(([code,label])=>`<option value="${code}" ${v===code?'selected':''}>${tr(label)}</option>`).join('')+'</select>';
  }
+ // Column presentation is independent of the fixed import/export schema.
+ const defaultWidth=k=>({sys:110,module:116,group:141,fn:149,description:260,dept:132,notes:120,sop:88}[k]||(byKey[k].site?130:148));
+ const defaults=()=>({
+  order:fields.map(f=>f.k), pinned:innerWidth<=1100?['fn']:['sys','module','group','fn'], widths:{}
+ });
+ const clampWidth=n=>Math.min(1600,Math.max(64,Math.round(n)));
+ function readLayout(){
+  const layout=sheetLayouts.rollout,base=defaults();
+  if(!layout||!Array.isArray(layout.order)||!Array.isArray(layout.pinned))return base;
+  const order=[...new Set([...layout.order,...base.order])].filter(k=>base.order.includes(k));
+  const widths={};
+  for(const k of order)if(Number.isFinite(layout.widths?.[k]))widths[k]=clampWidth(layout.widths[k]);
+  return {order,pinned:order.filter(k=>layout.pinned.includes(k)),widths};
+ }
+ let layout=readLayout();
+ const isPinned=(k,state=layout)=>state.pinned.includes(k);
+ const widthOf=(k,state=layout)=>state.widths[k]??defaultWidth(k);
+ const ordered=state=>[...state.order.filter(k=>isPinned(k,state)),...state.order.filter(k=>!isPinned(k,state))];
+ function pinColumn(state,k,enabled){
+  state.pinned=state.pinned.filter(key=>key!==k);
+  if(enabled)state.pinned.push(k);
+ }
+ function moveColumn(state,from,to,after){
+  if(from===to)return;
+  // Dropping onto a different group joins that group at the indicated edge.
+  pinColumn(state,from,isPinned(to,state));
+  state.order=state.order.filter(k=>k!==from);
+  state.order.splice(state.order.indexOf(to)+Number(after),0,from);
+ }
+ function persistLayout(){
+  sheetLayouts.rollout=layout;
+  try{localStorage.setItem('eo-sheet-layouts',JSON.stringify(sheetLayouts))}
+  catch(e){alert(T('Không lưu được bố cục','无法保存布局','Could not save layout')+' – '+e.message)}
+ }
+ const freezeText=()=>T('Ghim / bỏ ghim','冻结 / 取消冻结','Freeze / unfreeze');
+ const moveText=()=>T('Kéo để di chuyển cột','拖动调整列顺序','Drag to reorder');
+ const sizeText=()=>T('Kéo để đổi độ rộng. Nhấp đúp để đặt lại.','拖动调整列宽，双击恢复默认值。','Drag to resize. Double-click to reset.');
+ const layoutText=()=>T('Bố cục cột','列设置','Columns');
+ function layoutEditor(){
+  const m=get('modal');
+  let draft=structuredClone(layout);
+  const directions=[T('Sang trái','左移','Move left'),T('Sang phải','右移','Move right')];
+  m.innerHTML=`<form id="ro-column-form"><h2>${layoutText()}</h2>
+   <p>${T('Cột ghim nằm bên trái. Di chuyển qua ranh giới này sẽ đổi trạng thái ghim.','冻结列在左侧。跨区移动列时会自动切换冻结状态。','Frozen columns stay on the left. Moving across the divider changes freeze status.')}</p>
+   <div class="ro-column-line ro-column-heading"><span>${T('Ghim','冻结','Pin')}</span><span>${T('Tên cột','列名','Column')}</span><span>${T('Độ rộng','列宽','Width')} (px)</span><span>${T('Vị trí','位置','Position')}</span></div>
+   <div id="ro-list"></div>
+   <footer><button type="button" data-default>${T('Mặc định','恢复默认','Reset layout')}</button><button type="button" data-cancel>${T('Hủy','取消','Cancel')}</button><button class="primary">${T('Áp dụng','应用','Apply')}</button></footer></form>`;
+  const list=get('ro-list');
+  function draw(focus,action){
+   const keys=ordered(draft);
+   list.innerHTML=keys.map((k,i)=>{
+    const label=name(byKey[k]),pin=isPinned(k,draft);
+    const arrow=n=>`<button type="button" data-step="${n}" title="${directions[n===1?1:0]}" aria-label="${directions[n===1?1:0]} · ${label}" ${keys[i+n]?'':'disabled'}>${n===1?'→':'←'}</button>`;
+    return `<div data-key="${k}" class="ro-column-line ${pin?'ro-frozen':''}">
+     <input type="checkbox" ${pin?'checked':''} aria-label="${freezeText()} · ${label}">
+     <span>${label}</span><input type="number" min="64" max="1600" required value="${widthOf(k,draft)}" aria-label="${label} (px)">
+     <div>${arrow(-1)}${arrow(1)}</div></div>`;
+   }).join('');
+   if(focus){
+    const line=list.querySelector('[data-key="'+focus+'"]');
+    line.scrollIntoView({block:'nearest'});
+    line.querySelector(action)?.focus({preventScroll:true});
+   }
+  }
+  draw();
+  list.onchange=e=>{
+   const el=e.target,k=el.closest('[data-key]').dataset.key;
+   if(el.type==='checkbox'){pinColumn(draft,k,el.checked);draw(k,'input')}
+   else {el.value=clampWidth(el.valueAsNumber||defaultWidth(k));draft.widths[k]=+el.value}
+  };
+  list.onclick=e=>{
+   const el=e.target.closest('[data-step]');if(!el)return;
+   const k=el.closest('[data-key]').dataset.key,n=+el.dataset.step,keys=ordered(draft);
+   moveColumn(draft,k,keys[keys.indexOf(k)+n],n>0);
+   draw(k,'[data-step="'+n+'"]');
+  };
+  m.querySelector('[data-default]').onclick=()=>{draft=defaults();draw();list.scrollTop=0};
+  m.querySelector('[data-cancel]').onclick=()=>m.close();
+  get('ro-column-form').onsubmit=e=>{e.preventDefault();layout=draft;persistLayout();m.close();scrollX=0;render()};
+  m.showModal();
+ }
+ function columnHeader(f,attrs){
+  const k=f.k,pin=isPinned(k);
+  return `<th ${attrs} data-col="${k}" rowspan="${f.site?1:2}" scope="col">
+   <div class="ro-header">
+    <button class="pin" data-pin="${k}" aria-pressed="${pin}" title="${freezeText()} · ${name(f)}" aria-label="${freezeText()} · ${name(f)}">${pin?'◆':'◇'}</button>
+    <span class="ro-drag" title="${name(f)} · ${moveText()}">${tr(f.l)}</span>
+    <button data-filter="${k}" class="excel-filter ${filters[k]?'filtered':''}" title="${T('Lọc','筛选','Filter')} · ${name(f)}" aria-label="${T('Lọc','筛选','Filter')} · ${name(f)}">▾</button>
+   </div>
+   <span class="resize" title="${sizeText()}"></span>
+  </th>`;
+ }
+ let columnObserver;
+ function bindColumns(grid){
+  const table=grid.querySelector('table');
+  const cols=[...table.querySelectorAll('col[data-key]')];
+  const headers=cols.map(c=>table.querySelector('[data-col="'+c.dataset.key+'"]'));
+  function measure(){
+   // Keep room to scroll to the remaining columns on narrow screens.
+   const limit=grid.clientWidth-110;
+   let total=38,groupEnd=0;
+   for(const col of cols){
+    const k=col.dataset.key,w=widthOf(k);
+    col.style.width=w+'px';
+    if(isPinned(k)){
+     const span=table.querySelector('th.ro-'+k+'[scope="colgroup"]')?.colSpan;
+     if(span===2){
+      const next=col.nextElementSibling.dataset.key;
+      groupEnd=total+w+widthOf(next);
+     }
+     const fits=Math.max(groupEnd,total+w)<=limit;
+     table.style.setProperty('--ro-left-'+k,fits?total+'px':'auto');
+    }
+    total+=w;
+   }
+   table.style.width=total+'px';
+  }
+  measure();
+  columnObserver=new ResizeObserver(measure);
+  columnObserver.observe(grid);
+  for(const th of headers){
+   const k=th.dataset.col;
+   th.querySelector('[data-pin]').onclick=()=>{
+    pinColumn(layout,k,!isPinned(k));persistLayout();render();
+   };
+   const grip=th.querySelector('.resize');
+   grip.ondblclick=()=>{delete layout.widths[k];measure();persistLayout()};
+   grip.onpointerdown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();closeExcelFilter();
+    const x=e.clientX,start=widthOf(k);
+    grip.setPointerCapture(e.pointerId);
+    grip.onpointermove=p=>{layout.widths[k]=clampWidth(start+p.clientX-x);measure()};
+    grip.onlostpointercapture=()=>{grip.onpointermove=null;persistLayout()};
+   };
+   th.onpointerdown=e=>{
+    if(e.button!==0||e.target.closest('button,.resize'))return;
+    e.preventDefault();closeExcelFilter();
+    th.setPointerCapture(e.pointerId);
+    const start=e.clientX;
+    let x=start,frame,target,after,active=false;
+    function indicate(){
+     const bounds=grid.getBoundingClientRect();
+     const delta=x>bounds.right-25?13:x<bounds.left+25?-13:0;
+     if(!grid.isConnected)return;
+     if(delta)grid.scrollLeft+=delta;
+     const next=headers.find(h=>{const r=h.getBoundingClientRect();return x>=r.left&&x<r.right});
+     target?.classList.remove('ro-before','ro-after');
+     target=next;
+     if(target&&target!==th){
+      const rect=target.getBoundingClientRect();
+      after=x>rect.left+rect.width/2;
+      target.classList.add(after?'ro-after':'ro-before');
+     }
+     frame=requestAnimationFrame(indicate);
+    }
+    th.onpointermove=p=>{
+     x=p.clientX;
+     if(!active&&Math.abs(x-start)>5){active=true;th.classList.add('ro-moving');indicate()}
+    };
+    const end=()=>{
+     cancelAnimationFrame(frame);th.classList.remove('ro-moving');
+     target?.classList.remove('ro-before','ro-after');
+     th.onpointermove=th.onpointerup=th.onlostpointercapture=null;
+    };
+    th.onlostpointercapture=end;
+    th.onpointerup=p=>{
+     if(active){x=p.clientX;cancelAnimationFrame(frame);indicate()}
+     end();
+     if(active&&target&&target!==th){
+      moveColumn(layout,k,target.dataset.col,after);persistLayout();render();
+     }
+    };
+   };
+  }
+ }
  function grid(records){
-  const cols=fields.filter(visibleField);
-  const width=f=>({sys:89,module:99,group:117,fn:132,description:260,dept:105,notes:107,sop:71}[f.k]||(f.site?122:141));
-  const widths=[38,...cols.map(width)];
-  let left=38;
-  const styles=cols.map(f=>{
-   const pin=['sys','module','group','fn'].includes(f.k);
-   const attr=`class="ro-${f.k} ${pin?'ro-pin':''} ${f.options===trainingStates?'ro-start':''}" style="left:${pin?left+'px':'auto'}"`;
-   if(pin)left+=width(f);
-   return attr;
+  const cols=ordered(layout).map(k=>byKey[k]).filter(visibleField);
+  const styles=cols.map((f,i)=>{
+   const pin=isPinned(f.k),last=pin&&!isPinned(cols[i+1]?.k);
+   const start=f.site&&(cols[i-1]?.site!==f.site||isPinned(cols[i-1]?.k)!==pin);
+   return `class="ro-${f.k} ${pin?'ro-pin':''} ${last?'ro-divider':''} ${start?'ro-start':''}" ${pin?'style="left:var(--ro-left-'+f.k+')"':''}`;
   });
-  const head=(f,i)=>`<th ${styles[i]} rowspan="${f.site?1:2}"><button data-filter="${f.k}" class="excel-filter ${filters[f.k]?'filtered':''}" title="${name(f)}">${tr(f.l)} <span>▾</span></button></th>`;
+  // Merge only adjacent factory headings within the same frozen/scrolling region.
+  const paired=(f,g)=>f.site&&f.site===g?.site&&isPinned(f.k)===isPinned(g.k);
+  const top=cols.map((f,i)=>{
+   if(!f.site)return columnHeader(f,styles[i]);
+   if(paired(f,cols[i-1]))return '';
+   const pair=paired(f,cols[i+1]);
+   return `<th ${styles[i]} colspan="${pair?2:1}" scope="colgroup"><div class="ro-site">${f.site}</div></th>`;
+  }).join('');
+  const bottom=cols.map((f,i)=>f.site?columnHeader(f,styles[i]):'').join('');
   function cell(r,f,i){
    const v=value(r,f);
    let html=esc(v);
@@ -124,11 +306,10 @@
    else if(f.k==='notes'&&v)html=`<span class="${v==='未开发'?'waiting':v==='在测试功能'?'trial':'note'}">${esc(v)}</span>`;
    return `<td ${styles[i]} title="${esc(display(r,f))}">${html}</td>`;
   }
-  return `<div id="ro-grid"><table style="min-width:100%;width:${widths.reduce((a,b)=>a+b)}px">
-   <colgroup>${widths.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
-   <thead><tr><th rowspan="2" class="ro-pin ro-pick"><input id="ro-all" type="checkbox" aria-label="${T('Chọn tất cả','全选','Select all')}"></th>
-   ${cols.map((f,i)=>!f.site?head(f,i):f.options===trainingStates?`<th class="ro-site ro-start" colspan="2">${f.site}</th>`:'').join('')}</tr>
-   <tr>${cols.map((f,i)=>f.site?head(f,i):'').join('')}</tr></thead>
+  return `<div id="ro-grid"><table>
+   <colgroup><col style="width:38px">${cols.map(f=>`<col data-key="${f.k}">`).join('')}</colgroup>
+   <thead><tr><th rowspan="${bottom?2:1}" class="ro-pin ro-pick"><input id="ro-all" type="checkbox" aria-label="${T('Chọn tất cả','全选','Select all')}"></th>${top}</tr>
+   ${bottom?'<tr>'+bottom+'</tr>':''}</thead>
    <tbody>${records.map(r=>`<tr data-id="${esc(r.id)}"><td class="ro-pin ro-pick"><input data-pick type="checkbox" aria-label="${esc(r.fn)}" ${selected.has(r.id)?'checked':''}></td>${cols.map((f,i)=>cell(r,f,i)).join('')}</tr>`).join('')}</tbody>
   </table></div>`;
  }
@@ -269,7 +450,9 @@
  function bind(){
   const root=get('rollout'),grid=get('ro-grid');
   get('subtitle').textContent=T('Đào tạo và sử dụng theo nhà máy','各工厂培训及使用情况','Training and usage by factory');
+  get('ro-columns').onclick=layoutEditor;
   if(grid){
+   bindColumns(grid);
    grid.scrollTo(scrollX,scrollY);
    grid.onscroll=()=>{scrollX=grid.scrollLeft;scrollY=grid.scrollTop};
   }
@@ -332,6 +515,7 @@
  const originalTable=tablePage,originalRender=render;
  tablePage=function(){return page==='rollout'?panel():originalTable()};
  render=function(){
+  columnObserver?.disconnect();
   if(page!=='rollout'){selected.clear();scrollX=scrollY=0}
   originalRender();
   if(page==='rollout')bind();
