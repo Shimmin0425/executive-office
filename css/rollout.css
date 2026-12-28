@@ -1,0 +1,91 @@
+body aside {overflow-y:auto}
+#rollout {--ink:#384879; --line:#dce4f4; --row:29px; color:var(--ink);font-size:calc(12px * var(--text-scale,1))}
+.ro-stats,.ro-tools,.ro-views,.ro-info,.ro-stats button div,.ro-stats button strong {display:flex;align-items:center;gap:7px}
+.ro-stats {overflow-x:auto;padding:1px 0 4px}
+.ro-stats button {flex:1; padding:9px 11px; border-radius:12px; background:linear-gradient(110deg,#fff,#f0f6ff);border:1px solid #dce4f6; text-align:left}
+.ro-stats button:nth-child(even){background:linear-gradient(110deg,#fff,#f4efff)}
+.ro-stats button[aria-pressed=true],.ro-stats button:hover {border-color:#8f86dd;box-shadow:inset 0 0 0 1px #a09fea}
+.ro-stats button strong {justify-content:space-between;font-size:1.18em; color:#4a50a1;margin-bottom:6px}
+.ro-stats button small {font-size:11px;font-weight:400;color:#626d90}
+.ro-stats button div {justify-content:space-between;white-space:nowrap;font-size:11px;color:#536184}
+.ro-stats b {display:block;font-size:16px;margin-top:3px;color:#217292}
+.ro-stats span:nth-child(2) b {color:#a5692b}
+.ro-stats span:nth-child(3) b {color:#16806e}
+.ro-tools,.ro-info {flex-wrap:wrap;margin:6px 0}
+.ro-tools button,.ro-tools input {padding:7px 10px;white-space:nowrap;min-height:32px}
+.ro-tools input[type=search] {flex:1;min-width:155px}
+.ro-views {gap:2px;background:#eaeafa;padding:3px;border-radius:9px}
+.ro-views button {border:0;background:none;min-height:26px;padding:5px 10px}
+.ro-views button[aria-pressed=true] {background:white;color:#5047a9;box-shadow:0 1px 3px #61549925;font-weight:600}
+#ro-delete {display:flex;align-items:center}
+#ro-add {background:#6465c6;color:white;border-color:#6465c6}
+#rollout button:disabled {opacity:.45;cursor:default}
+.ro-info {gap:14px;color:#626d90;margin:9px 2px}
+.ro-info b {color:#434f90}
+#ro-picked {margin-left:auto}
+.ro-empty {text-align:center;background:white;padding:48px 12px;border:1px solid var(--line);border-radius:12px}
+.ro-empty p {margin:10px 0 18px}
+#ro-grid {overflow:auto;max-height:calc(100dvh - 298px);min-height:100px;border:1px solid var(--line);border-radius:10px;background:white;isolation:isolate;scrollbar-color:#b2bde3 #f1f5ff}
+#ro-grid th,#ro-grid td {padding:4px 6px!important;height:var(--row);text-align:center;border-color:var(--line)}
+#ro-grid thead {position:sticky;top:0;z-index:4}
+#ro-grid th {position:static;background:#e1eaff;color:#354a85;padding:0!important}
+#ro-grid .ro-pin {position:sticky;z-index:2}
+#ro-grid .ro-pick {left:0}
+#ro-grid .ro-fn {box-shadow:2px 0 4px -2px #7588ad88}
+#ro-grid .ro-site {background:#d4dffc;letter-spacing:.5px}
+#ro-grid .ro-start {border-left:1px solid #adbee8}
+#ro-grid th button {width:100%;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:5px 7px!important;background:none;border:0;color:inherit;font-weight:600;white-space:normal;font-size:inherit;margin:0!important}
+#ro-grid th button span {color:#687bb0}
+#ro-grid th button.filtered,#ro-grid th button:hover {background:#c5ceff}
+#ro-grid input[type=checkbox],#ro-form input[type=checkbox] {width:14px;height:14px;vertical-align:middle;margin:0;accent-color:#6366c4}
+#ro-grid td.ro-description {text-align:left;white-space:normal;line-height:1.45!important;overflow-wrap:anywhere}
+#ro-grid [data-edit] {padding:1px 0;border:none;background:transparent;color:#4047a8;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#ro-grid [data-edit]:hover {text-decoration:underline}
+#ro-grid select,#ro-grid td span {border:0;background-color:transparent;border-radius:7px;padding:3px 5px;cursor:pointer;color:#6a779a}
+#ro-grid select {width:100%;font-size:inherit}
+#ro-grid .trained,#ro-grid .live {background-color:#d1f0fa;color:#175f79}
+#ro-grid .live {background-color:#d6f4ec;color:#17685b}
+#ro-grid .trial,#ro-grid .training,#ro-grid td span.trial {background-color:#ffebcf;color:#8e5116}
+#ro-grid .pending,#ro-grid .waiting,#ro-grid .unused {background-color:#e5eaff;color:#435685}
+#ro-grid td span.waiting {background:#e5f2d2;color:#4b6b25}
+#ro-grid option {background:white;color:#33436a}
+dialog:has(#ro-form){width:min(950px,95vw);max-height:92dvh;padding:22px}
+#ro-form label {display:flex;flex-direction:column;gap:5px;font-size:12px}
+#ro-form h2 {font-size:19px}
+#ro-form input,#ro-form select,#ro-form textarea {width:100%;font-size:13px}
+#ro-form .ro-description {grid-column:span 2}
+#ro-form .ro-sop {align-items:center}
+.ro-fields,.ro-dates,.ro-factories {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
+.ro-factories {grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.ro-factories section {background:#f2f5ff;border-radius:10px;padding:10px;display:grid;gap:8px}
+#ro-form footer {display:flex;justify-content:flex-end;gap:8px}
+body.eo-compact #ro-grid {max-height:calc(100dvh - 250px)}
+body.eo-compact #ro-grid td {padding:2px 4px!important}
+body.eo-compact .ro-stats button {padding:5px 8px}
+@media(max-width:1100px){
+ #ro-grid .ro-pin:not(.ro-fn){position:static}
+ #ro-grid .ro-fn{left:0!important}
+ .ro-stats button{min-width:185px}
+ #ro-grid {max-height:58dvh}
+}
+@media(max-width:760px){
+ .ro-fields,.ro-dates,.ro-factories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:has(#rollout) main{margin-left:0!important;padding-top:48px}
+ body:has(#rollout) aside{z-index:10;height:44px;width:100%!important;display:block;padding:0}
+ body:has(#rollout) aside h2,body:has(#rollout) aside .foot,body:has(#rollout) #navToggle{display:none}
+ body:has(#rollout) nav{display:flex;overflow:auto}
+ body:has(#rollout) nav button{width:auto;flex:none;font-size:12px!important;white-space:nowrap;padding:6px}
+ body:has(#rollout) .tabs{left:0!important}
+ #ro-grid .ro-fn{position:static}
+ .ro-tools button{padding:5px 7px}
+}
+#ro-grid td.ro-description{white-space:nowrap;line-height:1.3!important}
+#ro-grid td.ro-dept,#ro-grid td.ro-notes{white-space:normal;overflow-wrap:anywhere}
+#ro-grid td.ro-notes span{cursor:default}
+@media(max-width:760px){
+ body:has(#rollout) header .profile{display:none!important}
+ body:has(#rollout) header>div:last-child{max-width:100%;display:flex;gap:5px;flex-wrap:wrap}
+ body:has(#rollout) header select{font-size:11px;max-width:40%;padding:6px}
+ #ro-grid .ro-fn{position:sticky}
+ #ro-grid .ro-fn button{font-size:11px}
+}
