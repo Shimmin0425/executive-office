@@ -74,9 +74,6 @@ valuePopup=function(event,key,title,map,state){
 const eoOriginalRender=render;
 render=function(){
  eoOriginalRender();
- document.querySelectorAll('#nav button,#tabs button').forEach(btn=>{
-  if((btn.getAttribute('onclick')||'').includes("go('tasks')"))btn.remove();
- });
  const size=localStorage.getItem('eo-text-size')||'medium';
  document.body.classList.toggle('eo-compact',size==='small');
 
